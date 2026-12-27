@@ -1,0 +1,6 @@
+@CheckEngine.API_HostAddress = http://localhost:5230
+
+GET {{CheckEngine.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

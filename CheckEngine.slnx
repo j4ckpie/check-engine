@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="CheckEngine.API/CheckEngine.API.csproj" />
+  <Project Path="CheckEngine.Desktop/CheckEngine.Desktop.csproj" />
+  <Project Path="CheckEngine.Shared/CheckEngine.Shared.csproj" />
+  <Project Path="CheckEngine.Web/CheckEngine.Web.csproj" />
+</Solution>
