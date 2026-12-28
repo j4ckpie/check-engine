@@ -1,5 +1,8 @@
 using CheckEngine.API.Data;
+using CheckEngine.API.Services;
+using CheckEngine.Shared.Services;
 using Microsoft.EntityFrameworkCore;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -13,12 +16,18 @@ builder.Services.AddOpenApi();
 builder.Services.AddDbContext<DataContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+// Scoped: jedna instancja serwisu na jedno żądanie HTTP, tak samo jak DataContext.
+builder.Services.AddScoped<ICustomerService, CustomerService>();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+
+    // Panel do testowania API pod adresem /scalar.
+    app.MapScalarApiReference();
 }
 
 app.UseHttpsRedirection();
