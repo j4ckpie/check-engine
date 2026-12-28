@@ -1,3 +1,4 @@
+using CheckEngine.DataSeeder;
 using CheckEngine.Shared.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -61,5 +62,13 @@ public class DataContext : DbContext
                     order => order.HasOne(typeof(RepairOrder)).WithMany()
                         .HasForeignKey("RepairOrderId").OnDelete(DeleteBehavior.Cascade));
         });
+
+        // Dane początkowe z Bogusa. EF Core zapisze je w migracji.
+        modelBuilder.Entity<Customer>().HasData(WorkshopDataSeeder.GenerateCustomers());
+        modelBuilder.Entity<Vehicle>().HasData(WorkshopDataSeeder.GenerateVehicles());
+        modelBuilder.Entity<VehicleDetails>().HasData(WorkshopDataSeeder.GenerateVehicleDetails());
+        modelBuilder.Entity<RepairTask>().HasData(WorkshopDataSeeder.GetRepairTasks());
+        modelBuilder.Entity<RepairOrder>().HasData(WorkshopDataSeeder.GenerateRepairOrders());
+        modelBuilder.Entity("RepairOrderRepairTask").HasData(WorkshopDataSeeder.GenerateRepairOrderTasks());
     }
 }
