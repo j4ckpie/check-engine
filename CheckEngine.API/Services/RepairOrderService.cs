@@ -1,0 +1,303 @@
+using CheckEngine.API.Data;
+using CheckEngine.Shared;
+using CheckEngine.Shared.Dtos;
+using CheckEngine.Shared.Models;
+using CheckEngine.Shared.Services;
+using Microsoft.EntityFrameworkCore;
+
+namespace CheckEngine.API.Services;
+
+public class RepairOrderService : IRepairOrderService
+{
+    private readonly DataContext _context;
+
+    public RepairOrderService(DataContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<ServiceResponse<List<RepairOrderDto>>> GetRepairOrdersAsync()
+    {
+        // Include dołącza pojazd i usługi. Tabelę łączącą EF Core obsługuje sam.
+        var repairOrders = await _context.RepairOrders
+            .AsNoTracking()
+            .Include(o => o.Vehicle)
+            .Include(o => o.Tasks)
+            .OrderByDescending(o => o.ReceivedDate)
+            .ThenByDescending(o => o.Id)
+            .ToListAsync();
+
+        var repairOrderDtos = repairOrders.Select(o => ToDto(o)).ToList();
+
+        return ServiceResponse<List<RepairOrderDto>>.Ok(repairOrderDtos);
+    }
+
+    public async Task<ServiceResponse<RepairOrderSearchResult>> SearchRepairOrdersAsync(string? text, RepairOrderStatus? status, int page, int pageSize)
+    {
+        // To dopiero opis zapytania. Do bazy trafi przy CountAsync i ToListAsync.
+        IQueryable<RepairOrder> query = _context.RepairOrders
+            .AsNoTracking()
+            .Include(o => o.Vehicle)
+            .Include(o => o.Tasks);
+
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            text = text.Trim();
+
+            // Vehicle! : zlecenie zawsze ma pojazd, więc wyłączamy ostrzeżenie o null.
+            query = query.Where(o =>
+                o.Description.Contains(text) ||
+                o.Vehicle!.Brand.Contains(text) ||
+                o.Vehicle!.Model.Contains(text) ||
+                o.Vehicle!.RegistrationNumber.Contains(text));
+        }
+
+        // Drugi Where łączy się z pierwszym przez AND.
+        if (status is not null)
+        {
+            query = query.Where(o => o.Status == status);
+        }
+
+        var totalCount = await query.CountAsync();
+
+        // Skip pomija wcześniejsze strony, Take bierze jedną stronę.
+        var repairOrders = await query
+            .OrderByDescending(o => o.ReceivedDate)
+            .ThenByDescending(o => o.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        var result = new RepairOrderSearchResult
+        {
+            RepairOrders = repairOrders.Select(o => ToDto(o)).ToList(),
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize
+        };
+
+        return ServiceResponse<RepairOrderSearchResult>.Ok(result);
+    }
+
+    public async Task<ServiceResponse<RepairOrderDto>> GetRepairOrderAsync(int id)
+    {
+        var repairOrder = await _context.RepairOrders
+            .AsNoTracking()
+            .Include(o => o.Vehicle)
+            .Include(o => o.Tasks)
+            .FirstOrDefaultAsync(o => o.Id == id);
+
+        if (repairOrder is null)
+        {
+            return ServiceResponse<RepairOrderDto>.Fail("Nie znaleziono zlecenia.");
+        }
+
+        return ServiceResponse<RepairOrderDto>.Ok(ToDto(repairOrder));
+    }
+
+    public async Task<ServiceResponse<RepairOrderDto>> CreateRepairOrderAsync(RepairOrderDto repairOrderDto)
+    {
+        var vehicleExists = await _context.Vehicles.AnyAsync(v => v.Id == repairOrderDto.VehicleId);
+
+        if (!vehicleExists)
+        {
+            return ServiceResponse<RepairOrderDto>.Fail("Wybrany pojazd nie istnieje.");
+        }
+
+        // Reguła: pojazd może mieć tylko jedno otwarte zlecenie.
+        var hasOpenOrder = await _context.RepairOrders
+            .AnyAsync(o => o.VehicleId == repairOrderDto.VehicleId && o.Status == RepairOrderStatus.Open);
+
+        if (hasOpenOrder)
+        {
+            return ServiceResponse<RepairOrderDto>.Fail("Ten pojazd ma już otwarte zlecenie.");
+        }
+
+        // Nowe zlecenie jest zawsze otwarte i bez usług, nawet gdy klient przyśle coś innego.
+        var newRepairOrder = new RepairOrder
+        {
+            VehicleId = repairOrderDto.VehicleId,
+            ReceivedDate = repairOrderDto.ReceivedDate,
+            Description = repairOrderDto.Description,
+            Status = RepairOrderStatus.Open
+        };
+
+        _context.RepairOrders.Add(newRepairOrder);
+        await _context.SaveChangesAsync();
+
+        // Czytamy zlecenie jeszcze raz, żeby odpowiedź miała też nazwę pojazdu.
+        return await GetRepairOrderAsync(newRepairOrder.Id);
+    }
+
+    public async Task<ServiceResponse<RepairOrderDto>> UpdateRepairOrderAsync(RepairOrderDto repairOrderDto)
+    {
+        // Bez AsNoTracking: EF Core musi śledzić zlecenie, żeby zapisać zmiany.
+        var existingRepairOrder = await _context.RepairOrders
+            .FirstOrDefaultAsync(o => o.Id == repairOrderDto.Id);
+
+        if (existingRepairOrder is null)
+        {
+            return ServiceResponse<RepairOrderDto>.Fail("Nie znaleziono zlecenia.");
+        }
+
+        // Reguła: zamkniętego zlecenia nie można edytować. Sprawdzamy status z bazy, a nie z DTO.
+        if (existingRepairOrder.Status == RepairOrderStatus.Closed)
+        {
+            return ServiceResponse<RepairOrderDto>.Fail("Nie można edytować zamkniętego zlecenia.");
+        }
+
+        var vehicleExists = await _context.Vehicles.AnyAsync(v => v.Id == repairOrderDto.VehicleId);
+
+        if (!vehicleExists)
+        {
+            return ServiceResponse<RepairOrderDto>.Fail("Wybrany pojazd nie istnieje.");
+        }
+
+        // Szukamy otwartego zlecenia tylko wśród innych, bo edytowane samo jest otwarte.
+        var hasOtherOpenOrder = await _context.RepairOrders
+            .AnyAsync(o => o.VehicleId == repairOrderDto.VehicleId
+                && o.Status == RepairOrderStatus.Open
+                && o.Id != repairOrderDto.Id);
+
+        if (hasOtherOpenOrder)
+        {
+            return ServiceResponse<RepairOrderDto>.Fail("Ten pojazd ma już otwarte zlecenie.");
+        }
+
+        // Statusu i usług tu nie zmieniamy.
+        existingRepairOrder.VehicleId = repairOrderDto.VehicleId;
+        existingRepairOrder.ReceivedDate = repairOrderDto.ReceivedDate;
+        existingRepairOrder.Description = repairOrderDto.Description;
+
+        await _context.SaveChangesAsync();
+
+        // Czytamy zlecenie jeszcze raz, żeby odpowiedź miała nazwę aktualnego pojazdu i usługi.
+        return await GetRepairOrderAsync(existingRepairOrder.Id);
+    }
+
+    public async Task<ServiceResponse<RepairOrderDto>> AddTaskAsync(int repairOrderId, int repairTaskId)
+    {
+        // Include wczytuje usługi zlecenia, a bez AsNoTracking EF Core zauważy zmianę listy.
+        var repairOrder = await _context.RepairOrders
+            .Include(o => o.Tasks)
+            .FirstOrDefaultAsync(o => o.Id == repairOrderId);
+
+        if (repairOrder is null)
+        {
+            return ServiceResponse<RepairOrderDto>.Fail("Nie znaleziono zlecenia.");
+        }
+
+        // Reguła: zamkniętego zlecenia nie można zmieniać.
+        if (repairOrder.Status == RepairOrderStatus.Closed)
+        {
+            return ServiceResponse<RepairOrderDto>.Fail("Nie można dodać usługi do zamkniętego zlecenia.");
+        }
+
+        // Tę samą usługę można dodać do zlecenia tylko raz.
+        if (repairOrder.Tasks.Any(t => t.Id == repairTaskId))
+        {
+            return ServiceResponse<RepairOrderDto>.Fail("Ta usługa jest już w zleceniu.");
+        }
+
+        var repairTask = await _context.RepairTasks
+            .FirstOrDefaultAsync(t => t.Id == repairTaskId);
+
+        if (repairTask is null)
+        {
+            return ServiceResponse<RepairOrderDto>.Fail("Nie znaleziono usługi.");
+        }
+
+        // Dodaje wiersz w tabeli łączącej. Usługa w katalogu się nie zmienia.
+        repairOrder.Tasks.Add(repairTask);
+        await _context.SaveChangesAsync();
+
+        return await GetRepairOrderAsync(repairOrderId);
+    }
+
+    public async Task<ServiceResponse<RepairOrderDto>> RemoveTaskAsync(int repairOrderId, int repairTaskId)
+    {
+        var repairOrder = await _context.RepairOrders
+            .Include(o => o.Tasks)
+            .FirstOrDefaultAsync(o => o.Id == repairOrderId);
+
+        if (repairOrder is null)
+        {
+            return ServiceResponse<RepairOrderDto>.Fail("Nie znaleziono zlecenia.");
+        }
+
+        // Reguła: zamkniętego zlecenia nie można zmieniać.
+        if (repairOrder.Status == RepairOrderStatus.Closed)
+        {
+            return ServiceResponse<RepairOrderDto>.Fail("Nie można usunąć usługi z zamkniętego zlecenia.");
+        }
+
+        // Szukamy na wczytanej liście, a nie w całym katalogu usług.
+        var repairTask = repairOrder.Tasks.FirstOrDefault(t => t.Id == repairTaskId);
+
+        if (repairTask is null)
+        {
+            return ServiceResponse<RepairOrderDto>.Fail("Tej usługi nie ma w zleceniu.");
+        }
+
+        // Usuwa tylko wiersz z tabeli łączącej. Usługa zostaje w katalogu.
+        repairOrder.Tasks.Remove(repairTask);
+        await _context.SaveChangesAsync();
+
+        return await GetRepairOrderAsync(repairOrderId);
+    }
+
+    public async Task<ServiceResponse<RepairOrderDto>> CloseRepairOrderAsync(int id)
+    {
+        // Include jest potrzebny, żeby sprawdzić, czy zlecenie ma usługi.
+        var repairOrder = await _context.RepairOrders
+            .Include(o => o.Tasks)
+            .FirstOrDefaultAsync(o => o.Id == id);
+
+        if (repairOrder is null)
+        {
+            return ServiceResponse<RepairOrderDto>.Fail("Nie znaleziono zlecenia.");
+        }
+
+        if (repairOrder.Status == RepairOrderStatus.Closed)
+        {
+            return ServiceResponse<RepairOrderDto>.Fail("To zlecenie jest już zamknięte.");
+        }
+
+        // Reguła: nie można zamknąć zlecenia bez usług.
+        if (repairOrder.Tasks.Count == 0)
+        {
+            return ServiceResponse<RepairOrderDto>.Fail("Nie można zamknąć zlecenia bez usług.");
+        }
+
+        repairOrder.Status = RepairOrderStatus.Closed;
+        repairOrder.ClosedDate = DateTime.Today;
+
+        await _context.SaveChangesAsync();
+
+        return await GetRepairOrderAsync(id);
+    }
+
+    // Przepisuje dane z encji (tabela w bazie) do DTO (odpowiedź API).
+    private static RepairOrderDto ToDto(RepairOrder repairOrder)
+    {
+        return new RepairOrderDto
+        {
+            Id = repairOrder.Id,
+            VehicleId = repairOrder.VehicleId,
+            VehicleName = $"{repairOrder.Vehicle?.Brand} {repairOrder.Vehicle?.Model}",
+            RegistrationNumber = repairOrder.Vehicle?.RegistrationNumber ?? string.Empty,
+            ReceivedDate = repairOrder.ReceivedDate,
+            ClosedDate = repairOrder.ClosedDate,
+            Description = repairOrder.Description,
+            Status = repairOrder.Status,
+
+            // Każdą usługę też zamieniamy na DTO.
+            Tasks = repairOrder.Tasks.Select(t => new RepairTaskDto
+            {
+                Id = t.Id,
+                Name = t.Name,
+                Price = t.Price
+            }).ToList()
+        };
+    }
+}

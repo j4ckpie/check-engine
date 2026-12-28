@@ -20,6 +20,7 @@ builder.Services.AddDbContext<DataContext>(options =>
 builder.Services.AddScoped<ICustomerService, CustomerService>();
 builder.Services.AddScoped<IVehicleService, VehicleService>();
 builder.Services.AddScoped<IRepairTaskService, RepairTaskService>();
+builder.Services.AddScoped<IRepairOrderService, RepairOrderService>();
 
 var app = builder.Build();
 

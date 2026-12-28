@@ -292,4 +292,150 @@ DELETE {{CheckEngine.API_HostAddress}}/api/repairtasks/1
 ### Usunięcie usługi, której nie ma (404)
 DELETE {{CheckEngine.API_HostAddress}}/api/repairtasks/9999
 
+### Lista zleceń z pojazdem i usługami (200)
+GET {{CheckEngine.API_HostAddress}}/api/repairorders
+Accept: application/json
+
+### Wyszukiwanie zleceń po tekście i statusie: otwarte (200)
+GET {{CheckEngine.API_HostAddress}}/api/repairorders/search?text=bmw&status=1&page=1&pageSize=5
+Accept: application/json
+
+### Wyszukiwanie zamkniętych zleceń, druga strona (200)
+GET {{CheckEngine.API_HostAddress}}/api/repairorders/search?status=2&page=2&pageSize=5
+Accept: application/json
+
+### Wyszukiwanie zleceń z błędnym statusem i numerem strony (400)
+GET {{CheckEngine.API_HostAddress}}/api/repairorders/search?status=99&page=0
+Accept: application/json
+
+### Jedno zlecenie (200)
+GET {{CheckEngine.API_HostAddress}}/api/repairorders/1
+Accept: application/json
+
+### Zlecenie, którego nie ma (404)
+GET {{CheckEngine.API_HostAddress}}/api/repairorders/9999
+Accept: application/json
+
+### Nowe zlecenie (201), drugie wysłanie da 400
+POST {{CheckEngine.API_HostAddress}}/api/repairorders
+Content-Type: application/json
+
+{
+  "vehicleId": 31,
+  "receivedDate": "2026-12-28",
+  "description": "Przegląd przed zimą"
+}
+
+### Nowe zlecenie, pojazd ma już otwarte (400)
+POST {{CheckEngine.API_HostAddress}}/api/repairorders
+Content-Type: application/json
+
+{
+  "vehicleId": 1,
+  "receivedDate": "2026-12-28",
+  "description": "Przegląd przed zimą"
+}
+
+### Nowe zlecenie, pojazdu nie ma (400)
+POST {{CheckEngine.API_HostAddress}}/api/repairorders
+Content-Type: application/json
+
+{
+  "vehicleId": 9999,
+  "receivedDate": "2026-12-28",
+  "description": "Przegląd przed zimą"
+}
+
+### Nowe zlecenie bez pojazdu i opisu (400)
+POST {{CheckEngine.API_HostAddress}}/api/repairorders
+Content-Type: application/json
+
+{
+  "vehicleId": 0,
+  "receivedDate": "2026-12-28",
+  "description": ""
+}
+
+### Edycja otwartego zlecenia (200)
+PUT {{CheckEngine.API_HostAddress}}/api/repairorders/101
+Content-Type: application/json
+
+{
+  "id": 101,
+  "vehicleId": 1,
+  "receivedDate": "2026-12-28",
+  "description": "Zmieniony opis"
+}
+
+### Edycja zamkniętego zlecenia (400)
+PUT {{CheckEngine.API_HostAddress}}/api/repairorders/1
+Content-Type: application/json
+
+{
+  "id": 1,
+  "vehicleId": 1,
+  "receivedDate": "2026-12-28",
+  "description": "Zmieniony opis"
+}
+
+### Edycja zlecenia, nowy pojazd ma już otwarte (400)
+PUT {{CheckEngine.API_HostAddress}}/api/repairorders/101
+Content-Type: application/json
+
+{
+  "id": 101,
+  "vehicleId": 2,
+  "receivedDate": "2026-12-28",
+  "description": "Zmieniony opis"
+}
+
+### Edycja zlecenia, różne id w adresie i treści (400)
+PUT {{CheckEngine.API_HostAddress}}/api/repairorders/101
+Content-Type: application/json
+
+{
+  "id": 102,
+  "vehicleId": 1,
+  "receivedDate": "2026-12-28",
+  "description": "Zmieniony opis"
+}
+
+### Edycja zlecenia, którego nie ma (404)
+PUT {{CheckEngine.API_HostAddress}}/api/repairorders/9999
+Content-Type: application/json
+
+{
+  "id": 9999,
+  "vehicleId": 1,
+  "receivedDate": "2026-12-28",
+  "description": "Zmieniony opis"
+}
+
+### Dopięcie usługi do zlecenia (200), drugie wysłanie da 400
+POST {{CheckEngine.API_HostAddress}}/api/repairorders/101/tasks/6
+
+### Dopięcie usługi do zamkniętego zlecenia (400)
+POST {{CheckEngine.API_HostAddress}}/api/repairorders/1/tasks/1
+
+### Dopięcie usługi, której nie ma (404)
+POST {{CheckEngine.API_HostAddress}}/api/repairorders/101/tasks/9999
+
+### Odpięcie usługi od zlecenia (200), drugie wysłanie da 400
+DELETE {{CheckEngine.API_HostAddress}}/api/repairorders/101/tasks/6
+
+### Odpięcie usługi od zamkniętego zlecenia (400)
+DELETE {{CheckEngine.API_HostAddress}}/api/repairorders/1/tasks/6
+
+### Odpięcie usługi od zlecenia, którego nie ma (404)
+DELETE {{CheckEngine.API_HostAddress}}/api/repairorders/9999/tasks/6
+
+### Zamknięcie zlecenia (200), drugie wysłanie da 400
+PUT {{CheckEngine.API_HostAddress}}/api/repairorders/102/close
+
+### Zamknięcie zlecenia bez usług (400), wpisz id zlecenia dodanego przez POST
+PUT {{CheckEngine.API_HostAddress}}/api/repairorders/131/close
+
+### Zamknięcie zlecenia, którego nie ma (404)
+PUT {{CheckEngine.API_HostAddress}}/api/repairorders/9999/close
+
 ###
