@@ -87,4 +87,132 @@ DELETE {{CheckEngine.API_HostAddress}}/api/customers/1
 ### Usunięcie klienta, którego nie ma (404)
 DELETE {{CheckEngine.API_HostAddress}}/api/customers/9999
 
+### Lista pojazdów (200)
+GET {{CheckEngine.API_HostAddress}}/api/vehicles
+Accept: application/json
+
+### Wyszukiwanie pojazdów, druga strona (200)
+GET {{CheckEngine.API_HostAddress}}/api/vehicles/search?text=bmw&page=2&pageSize=5
+Accept: application/json
+
+### Wyszukiwanie pojazdów z błędnym numerem strony (400)
+GET {{CheckEngine.API_HostAddress}}/api/vehicles/search?page=0
+Accept: application/json
+
+### Jeden pojazd z właścicielem i danymi technicznymi (200)
+GET {{CheckEngine.API_HostAddress}}/api/vehicles/1
+Accept: application/json
+
+### Pojazd, którego nie ma (404)
+GET {{CheckEngine.API_HostAddress}}/api/vehicles/9999
+Accept: application/json
+
+### Nowy pojazd z danymi technicznymi (201)
+POST {{CheckEngine.API_HostAddress}}/api/vehicles
+Content-Type: application/json
+
+{
+  "brand": "Skoda",
+  "model": "Octavia",
+  "vin": "TMBAAAAAAAAAAAAA1",
+  "registrationNumber": "KR12345",
+  "customerId": 1,
+  "fuelType": 1,
+  "power": 150,
+  "mileage": 120000,
+  "productionYear": 2018
+}
+
+### Nowy pojazd, VIN już jest w bazie (409)
+POST {{CheckEngine.API_HostAddress}}/api/vehicles
+Content-Type: application/json
+
+{
+  "brand": "Skoda",
+  "model": "Octavia",
+  "vin": "WBYCYTINBFWY51806",
+  "registrationNumber": "KR12345",
+  "customerId": 1,
+  "fuelType": 1,
+  "power": 150,
+  "mileage": 120000,
+  "productionYear": 2018
+}
+
+### Nowy pojazd z błędnym VIN i mocą (400)
+POST {{CheckEngine.API_HostAddress}}/api/vehicles
+Content-Type: application/json
+
+{
+  "brand": "Skoda",
+  "model": "Octavia",
+  "vin": "ABC",
+  "registrationNumber": "KR12345",
+  "customerId": 1,
+  "fuelType": 1,
+  "power": 0,
+  "mileage": 120000,
+  "productionYear": 2018
+}
+
+### Edycja pojazdu: nowy właściciel i przebieg (200)
+PUT {{CheckEngine.API_HostAddress}}/api/vehicles/1
+Content-Type: application/json
+
+{
+  "id": 1,
+  "brand": "Mercedes-Benz",
+  "model": "AMG E63 S",
+  "vin": "WBYCYTINBFWY51806",
+  "registrationNumber": "GD65001",
+  "customerId": 1,
+  "fuelType": 1,
+  "power": 612,
+  "mileage": 60000,
+  "productionYear": 2024
+}
+
+### Edycja pojazdu, VIN innego pojazdu (409)
+PUT {{CheckEngine.API_HostAddress}}/api/vehicles/1
+Content-Type: application/json
+
+{
+  "id": 1,
+  "brand": "Mercedes-Benz",
+  "model": "AMG E63 S",
+  "vin": "KXU20Z6AQKLR55063",
+  "registrationNumber": "GD65001",
+  "customerId": 1,
+  "fuelType": 1,
+  "power": 612,
+  "mileage": 60000,
+  "productionYear": 2024
+}
+
+### Edycja pojazdu, którego nie ma (404)
+PUT {{CheckEngine.API_HostAddress}}/api/vehicles/9999
+Content-Type: application/json
+
+{
+  "id": 9999,
+  "brand": "Mercedes-Benz",
+  "model": "AMG E63 S",
+  "vin": "WBYCYTINBFWY51806",
+  "registrationNumber": "GD65001",
+  "customerId": 1,
+  "fuelType": 1,
+  "power": 612,
+  "mileage": 60000,
+  "productionYear": 2024
+}
+
+### Usunięcie pojazdu (200), wpisz id pojazdu dodanego przez POST
+DELETE {{CheckEngine.API_HostAddress}}/api/vehicles/101
+
+### Usunięcie pojazdu, który ma zlecenia (400)
+DELETE {{CheckEngine.API_HostAddress}}/api/vehicles/1
+
+### Usunięcie pojazdu, którego nie ma (404)
+DELETE {{CheckEngine.API_HostAddress}}/api/vehicles/9999
+
 ###

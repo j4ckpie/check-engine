@@ -1,11 +1,11 @@
-using CheckEngine.Shared.Models;
+using CheckEngine.Shared.Dtos;
 
 namespace CheckEngine.Shared;
 
 // Jedna strona wyników wyszukiwania klientów.
 public class CustomerSearchResult
 {
-    public List<Customer> Customers { get; set; } = [];
+    public List<CustomerDto> Customers { get; set; } = [];
 
     // Liczba wszystkich pasujących klientów, nie tylko tych z tej strony.
     public int TotalCount { get; set; }

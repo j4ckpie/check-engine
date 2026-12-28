@@ -16,8 +16,9 @@ builder.Services.AddOpenApi();
 builder.Services.AddDbContext<DataContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// Scoped: jedna instancja serwisu na jedno żądanie HTTP, tak samo jak DataContext.
+// Scoped: jedna instancja każdego serwisu na jedno żądanie HTTP, tak samo jak DataContext.
 builder.Services.AddScoped<ICustomerService, CustomerService>();
+builder.Services.AddScoped<IVehicleService, VehicleService>();
 
 var app = builder.Build();
 
