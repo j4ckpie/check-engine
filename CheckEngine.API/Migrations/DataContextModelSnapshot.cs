@@ -95,6 +95,28 @@ namespace CheckEngine.API.Migrations
                     b.ToTable("Vehicles");
                 });
 
+            modelBuilder.Entity("CheckEngine.Shared.Models.VehicleDetails", b =>
+                {
+                    b.Property<int>("VehicleId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FuelType")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Mileage")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Power")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductionYear")
+                        .HasColumnType("int");
+
+                    b.HasKey("VehicleId");
+
+                    b.ToTable("VehicleDetails");
+                });
+
             modelBuilder.Entity("CheckEngine.Shared.Models.Vehicle", b =>
                 {
                     b.HasOne("CheckEngine.Shared.Models.Customer", "Customer")
@@ -106,9 +128,23 @@ namespace CheckEngine.API.Migrations
                     b.Navigation("Customer");
                 });
 
+            modelBuilder.Entity("CheckEngine.Shared.Models.VehicleDetails", b =>
+                {
+                    b.HasOne("CheckEngine.Shared.Models.Vehicle", null)
+                        .WithOne("Details")
+                        .HasForeignKey("CheckEngine.Shared.Models.VehicleDetails", "VehicleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("CheckEngine.Shared.Models.Customer", b =>
                 {
                     b.Navigation("Vehicles");
+                });
+
+            modelBuilder.Entity("CheckEngine.Shared.Models.Vehicle", b =>
+                {
+                    b.Navigation("Details");
                 });
 #pragma warning restore 612, 618
         }

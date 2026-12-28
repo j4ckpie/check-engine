@@ -28,4 +28,7 @@ public class Vehicle
 
     // Cały obiekt klienta. Jest null, dopóki go nie wczytamy z bazy.
     public Customer? Customer { get; set; }
+
+    // Relacja 1:1: jeden pojazd ma jeden zestaw danych technicznych.
+    public VehicleDetails? Details { get; set; }
 }
