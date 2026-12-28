@@ -31,4 +31,7 @@ public class Vehicle
 
     // Relacja 1:1: jeden pojazd ma jeden zestaw danych technicznych.
     public VehicleDetails? Details { get; set; }
+
+    // Relacja 1:N: jeden pojazd ma wiele zleceń.
+    public List<RepairOrder> RepairOrders { get; set; } = [];
 }
