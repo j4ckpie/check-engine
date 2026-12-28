@@ -33,6 +33,45 @@ public class VehicleService : IVehicleService
         return ServiceResponse<List<VehicleDto>>.Ok(vehicleDtos);
     }
 
+    public async Task<ServiceResponse<VehicleSearchResult>> SearchVehiclesAsync(string? text, int page, int pageSize)
+    {
+        IQueryable<Vehicle> query = _context.Vehicles
+            .AsNoTracking()
+            .Include(v => v.Customer)
+            .Include(v => v.Details);
+
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            text = text.Trim();
+            query = query.Where(v =>
+                v.Brand.Contains(text) ||
+                v.Model.Contains(text) ||
+                v.Vin.Contains(text) ||
+                v.RegistrationNumber.Contains(text));
+        }
+
+        var totalCount = await query.CountAsync();
+
+        // Skip pomija wcześniejsze strony, Take bierze jedną stronę.
+        var vehicles = await query
+            .OrderBy(v => v.Brand)
+            .ThenBy(v => v.Model)
+            .ThenBy(v => v.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        var result = new VehicleSearchResult
+        {
+            Vehicles = vehicles.Select(v => ToDto(v)).ToList(),
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize
+        };
+
+        return ServiceResponse<VehicleSearchResult>.Ok(result);
+    }
+
     public async Task<ServiceResponse<VehicleDto>> GetVehicleAsync(int id)
     {
         var vehicle = await _context.Vehicles
@@ -47,6 +86,105 @@ public class VehicleService : IVehicleService
         }
 
         return ServiceResponse<VehicleDto>.Ok(ToDto(vehicle));
+    }
+
+    public async Task<ServiceResponse<VehicleDto>> CreateVehicleAsync(VehicleDto vehicleDto)
+    {
+        // Reguła: dwa pojazdy nie mogą mieć tego samego numeru VIN.
+        var vinExists = await _context.Vehicles.AnyAsync(v => v.Vin == vehicleDto.Vin);
+
+        if (vinExists)
+        {
+            return ServiceResponse<VehicleDto>.Fail("Pojazd z tym numerem VIN już istnieje.");
+        }
+
+        // Dane techniczne są częścią pojazdu, więc EF Core zapisze oba rekordy naraz.
+        var newVehicle = new Vehicle
+        {
+            Brand = vehicleDto.Brand,
+            Model = vehicleDto.Model,
+            Vin = vehicleDto.Vin,
+            RegistrationNumber = vehicleDto.RegistrationNumber,
+            CustomerId = vehicleDto.CustomerId,
+            Details = new VehicleDetails
+            {
+                FuelType = vehicleDto.FuelType,
+                Power = vehicleDto.Power,
+                Mileage = vehicleDto.Mileage,
+                ProductionYear = vehicleDto.ProductionYear
+            }
+        };
+
+        _context.Vehicles.Add(newVehicle);
+        await _context.SaveChangesAsync();
+
+        // Czytamy pojazd jeszcze raz, żeby odpowiedź miała też nazwę właściciela.
+        return await GetVehicleAsync(newVehicle.Id);
+    }
+
+    public async Task<ServiceResponse<VehicleDto>> UpdateVehicleAsync(VehicleDto vehicleDto)
+    {
+        // Bez AsNoTracking: EF Core musi śledzić pojazd i dane techniczne, żeby zapisać zmiany.
+        var existingVehicle = await _context.Vehicles
+            .Include(v => v.Details)
+            .FirstOrDefaultAsync(v => v.Id == vehicleDto.Id);
+
+        if (existingVehicle is null)
+        {
+            return ServiceResponse<VehicleDto>.Fail("Nie znaleziono pojazdu.");
+        }
+
+        // Szukamy tego VIN tylko w innych pojazdach, bo edytowany może zachować swój.
+        var vinExists = await _context.Vehicles
+            .AnyAsync(v => v.Vin == vehicleDto.Vin && v.Id != vehicleDto.Id);
+
+        if (vinExists)
+        {
+            return ServiceResponse<VehicleDto>.Fail("Pojazd z tym numerem VIN już istnieje.");
+        }
+
+        existingVehicle.Brand = vehicleDto.Brand;
+        existingVehicle.Model = vehicleDto.Model;
+        existingVehicle.Vin = vehicleDto.Vin;
+        existingVehicle.RegistrationNumber = vehicleDto.RegistrationNumber;
+        existingVehicle.CustomerId = vehicleDto.CustomerId;
+
+        // Gdyby pojazd nie miał jeszcze danych technicznych, tworzymy je.
+        existingVehicle.Details ??= new VehicleDetails();
+        existingVehicle.Details.FuelType = vehicleDto.FuelType;
+        existingVehicle.Details.Power = vehicleDto.Power;
+        existingVehicle.Details.Mileage = vehicleDto.Mileage;
+        existingVehicle.Details.ProductionYear = vehicleDto.ProductionYear;
+
+        await _context.SaveChangesAsync();
+
+        // Czytamy pojazd jeszcze raz, żeby odpowiedź miała nazwę aktualnego właściciela.
+        return await GetVehicleAsync(existingVehicle.Id);
+    }
+
+    public async Task<ServiceResponse<bool>> DeleteVehicleAsync(int id)
+    {
+        var vehicle = await _context.Vehicles
+            .FirstOrDefaultAsync(v => v.Id == id);
+
+        if (vehicle is null)
+        {
+            return ServiceResponse<bool>.Fail("Nie znaleziono pojazdu.");
+        }
+
+        // Reguła: nie można usunąć pojazdu, który ma zlecenia, także zamknięte.
+        var hasRepairOrders = await _context.RepairOrders.AnyAsync(o => o.VehicleId == id);
+
+        if (hasRepairOrders)
+        {
+            return ServiceResponse<bool>.Fail("Nie można usunąć pojazdu, który ma zlecenia.");
+        }
+
+        // Dane techniczne usunie baza razem z pojazdem (Cascade w DataContext).
+        _context.Vehicles.Remove(vehicle);
+        await _context.SaveChangesAsync();
+
+        return ServiceResponse<bool>.Ok(true);
     }
 
     // Przepisuje dane z encji (tabela w bazie) do DTO (odpowiedź API).
