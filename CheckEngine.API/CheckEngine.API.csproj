@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CheckEngine.Shared\CheckEngine.Shared.csproj" />
+    <ProjectReference Include="..\CheckEngine.DataSeeder\CheckEngine.DataSeeder.csproj" />
   </ItemGroup>
 
 </Project>
