@@ -1,6 +1,90 @@
-@CheckEngine.API_HostAddress = http://localhost:5230
+@CheckEngine.API_HostAddress = https://localhost:7097
 
-GET {{CheckEngine.API_HostAddress}}/weatherforecast/
+### Lista klientów (200)
+GET {{CheckEngine.API_HostAddress}}/api/customers
 Accept: application/json
+
+### Wyszukiwanie klientów, pierwsza strona (200)
+GET {{CheckEngine.API_HostAddress}}/api/customers/search?text=kow&page=1&pageSize=5
+Accept: application/json
+
+### Wyszukiwanie z błędnym numerem i rozmiarem strony (400)
+GET {{CheckEngine.API_HostAddress}}/api/customers/search?page=0&pageSize=1000
+Accept: application/json
+
+### Jeden klient (200)
+GET {{CheckEngine.API_HostAddress}}/api/customers/1
+Accept: application/json
+
+### Klient, którego nie ma (404)
+GET {{CheckEngine.API_HostAddress}}/api/customers/9999
+Accept: application/json
+
+### Nowy klient (201)
+POST {{CheckEngine.API_HostAddress}}/api/customers
+Content-Type: application/json
+
+{
+  "firstName": "Jan",
+  "lastName": "Testowy",
+  "phone": "500-600-700",
+  "email": "jan.testowy@example.com"
+}
+
+### Nowy klient z błędnymi danymi (400)
+POST {{CheckEngine.API_HostAddress}}/api/customers
+Content-Type: application/json
+
+{
+  "firstName": "",
+  "lastName": "Testowy",
+  "phone": "500-600-700",
+  "email": "to-nie-jest-email"
+}
+
+### Edycja klienta (200)
+PUT {{CheckEngine.API_HostAddress}}/api/customers/1
+Content-Type: application/json
+
+{
+  "id": 1,
+  "firstName": "Jan",
+  "lastName": "Zmieniony",
+  "phone": "500-600-700",
+  "email": "jan.zmieniony@example.com"
+}
+
+### Edycja, różne id w adresie i treści (400)
+PUT {{CheckEngine.API_HostAddress}}/api/customers/1
+Content-Type: application/json
+
+{
+  "id": 2,
+  "firstName": "Jan",
+  "lastName": "Zmieniony",
+  "phone": "500-600-700",
+  "email": "jan.zmieniony@example.com"
+}
+
+### Edycja klienta, którego nie ma (404)
+PUT {{CheckEngine.API_HostAddress}}/api/customers/9999
+Content-Type: application/json
+
+{
+  "id": 9999,
+  "firstName": "Jan",
+  "lastName": "Zmieniony",
+  "phone": "500-600-700",
+  "email": "jan.zmieniony@example.com"
+}
+
+### Usunięcie klienta (200), wpisz id klienta dodanego przez POST
+DELETE {{CheckEngine.API_HostAddress}}/api/customers/51
+
+### Usunięcie klienta, który ma pojazdy (400)
+DELETE {{CheckEngine.API_HostAddress}}/api/customers/1
+
+### Usunięcie klienta, którego nie ma (404)
+DELETE {{CheckEngine.API_HostAddress}}/api/customers/9999
 
 ###
