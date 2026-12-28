@@ -215,4 +215,81 @@ DELETE {{CheckEngine.API_HostAddress}}/api/vehicles/1
 ### Usunięcie pojazdu, którego nie ma (404)
 DELETE {{CheckEngine.API_HostAddress}}/api/vehicles/9999
 
+### Lista usług (200)
+GET {{CheckEngine.API_HostAddress}}/api/repairtasks
+Accept: application/json
+
+### Wyszukiwanie usług, druga strona (200)
+GET {{CheckEngine.API_HostAddress}}/api/repairtasks/search?text=wymiana&page=2&pageSize=5
+Accept: application/json
+
+### Wyszukiwanie usług z błędnym numerem strony (400)
+GET {{CheckEngine.API_HostAddress}}/api/repairtasks/search?page=0
+Accept: application/json
+
+### Jedna usługa (200)
+GET {{CheckEngine.API_HostAddress}}/api/repairtasks/1
+Accept: application/json
+
+### Usługa, której nie ma (404)
+GET {{CheckEngine.API_HostAddress}}/api/repairtasks/9999
+Accept: application/json
+
+### Nowa usługa (201)
+POST {{CheckEngine.API_HostAddress}}/api/repairtasks
+Content-Type: application/json
+
+{
+  "name": "Wymiana świec zapłonowych",
+  "price": 220.50
+}
+
+### Nowa usługa bez nazwy i z ceną 0 (400)
+POST {{CheckEngine.API_HostAddress}}/api/repairtasks
+Content-Type: application/json
+
+{
+  "name": "",
+  "price": 0
+}
+
+### Edycja usługi (200)
+PUT {{CheckEngine.API_HostAddress}}/api/repairtasks/1
+Content-Type: application/json
+
+{
+  "id": 1,
+  "name": "Wymiana klocków hamulcowych",
+  "price": 230.00
+}
+
+### Edycja usługi, różne id w adresie i treści (400)
+PUT {{CheckEngine.API_HostAddress}}/api/repairtasks/1
+Content-Type: application/json
+
+{
+  "id": 2,
+  "name": "Wymiana klocków hamulcowych",
+  "price": 230.00
+}
+
+### Edycja usługi, której nie ma (404)
+PUT {{CheckEngine.API_HostAddress}}/api/repairtasks/9999
+Content-Type: application/json
+
+{
+  "id": 9999,
+  "name": "Wymiana klocków hamulcowych",
+  "price": 230.00
+}
+
+### Usunięcie usługi (200), wpisz id usługi dodanej przez POST
+DELETE {{CheckEngine.API_HostAddress}}/api/repairtasks/19
+
+### Usunięcie usługi użytej w zleceniu (400)
+DELETE {{CheckEngine.API_HostAddress}}/api/repairtasks/1
+
+### Usunięcie usługi, której nie ma (404)
+DELETE {{CheckEngine.API_HostAddress}}/api/repairtasks/9999
+
 ###

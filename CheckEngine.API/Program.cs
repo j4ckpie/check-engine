@@ -19,6 +19,7 @@ builder.Services.AddDbContext<DataContext>(options =>
 // Scoped: jedna instancja każdego serwisu na jedno żądanie HTTP, tak samo jak DataContext.
 builder.Services.AddScoped<ICustomerService, CustomerService>();
 builder.Services.AddScoped<IVehicleService, VehicleService>();
+builder.Services.AddScoped<IRepairTaskService, RepairTaskService>();
 
 var app = builder.Build();
 
