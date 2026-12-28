@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using CheckEngine.Shared;
-using CheckEngine.Shared.Models;
+using CheckEngine.Shared.Dtos;
 using CheckEngine.Shared.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -20,7 +20,7 @@ public class CustomersController : ControllerBase
     // GET api/customers
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<ActionResult<ServiceResponse<List<Customer>>>> GetCustomers()
+    public async Task<ActionResult<ServiceResponse<List<CustomerDto>>>> GetCustomers()
     {
         var response = await _customerService.GetCustomersAsync();
         return Ok(response);
@@ -44,7 +44,7 @@ public class CustomersController : ControllerBase
     [HttpGet("{id:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ServiceResponse<Customer>>> GetCustomer([FromRoute] int id)
+    public async Task<ActionResult<ServiceResponse<CustomerDto>>> GetCustomer([FromRoute] int id)
     {
         var response = await _customerService.GetCustomerAsync(id);
 
@@ -61,9 +61,9 @@ public class CustomersController : ControllerBase
     [HttpPost]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<ServiceResponse<Customer>>> CreateCustomer([FromBody] Customer customer)
+    public async Task<ActionResult<ServiceResponse<CustomerDto>>> CreateCustomer([FromBody] CustomerDto customerDto)
     {
-        var response = await _customerService.CreateCustomerAsync(customer);
+        var response = await _customerService.CreateCustomerAsync(customerDto);
 
         // 201 z nagłówkiem Location, czyli adresem nowego klienta.
         return CreatedAtAction(nameof(GetCustomer), new { id = response.Data!.Id }, response);
@@ -74,14 +74,14 @@ public class CustomersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ServiceResponse<Customer>>> UpdateCustomer([FromRoute] int id, [FromBody] Customer customer)
+    public async Task<ActionResult<ServiceResponse<CustomerDto>>> UpdateCustomer([FromRoute] int id, [FromBody] CustomerDto customerDto)
     {
-        if (id != customer.Id)
+        if (id != customerDto.Id)
         {
-            return BadRequest(ServiceResponse<Customer>.Fail("Id w adresie i w treści muszą być takie same."));
+            return BadRequest(ServiceResponse<CustomerDto>.Fail("Id w adresie i w treści muszą być takie same."));
         }
 
-        var response = await _customerService.UpdateCustomerAsync(customer);
+        var response = await _customerService.UpdateCustomerAsync(customerDto);
 
         if (!response.Success)
         {

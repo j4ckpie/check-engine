@@ -87,4 +87,16 @@ DELETE {{CheckEngine.API_HostAddress}}/api/customers/1
 ### Usunięcie klienta, którego nie ma (404)
 DELETE {{CheckEngine.API_HostAddress}}/api/customers/9999
 
+### Lista pojazdów (200)
+GET {{CheckEngine.API_HostAddress}}/api/vehicles
+Accept: application/json
+
+### Jeden pojazd z właścicielem i danymi technicznymi (200)
+GET {{CheckEngine.API_HostAddress}}/api/vehicles/1
+Accept: application/json
+
+### Pojazd, którego nie ma (404)
+GET {{CheckEngine.API_HostAddress}}/api/vehicles/9999
+Accept: application/json
+
 ###

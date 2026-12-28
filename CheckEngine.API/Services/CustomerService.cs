@@ -1,5 +1,6 @@
 using CheckEngine.API.Data;
 using CheckEngine.Shared;
+using CheckEngine.Shared.Dtos;
 using CheckEngine.Shared.Models;
 using CheckEngine.Shared.Services;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +16,7 @@ public class CustomerService : ICustomerService
         _context = context;
     }
 
-    public async Task<ServiceResponse<List<Customer>>> GetCustomersAsync()
+    public async Task<ServiceResponse<List<CustomerDto>>> GetCustomersAsync()
     {
         // AsNoTracking: tylko czytamy, więc EF Core nie musi śledzić zmian.
         var customers = await _context.Customers
@@ -24,7 +25,9 @@ public class CustomerService : ICustomerService
             .ThenBy(c => c.FirstName)
             .ToListAsync();
 
-        return ServiceResponse<List<Customer>>.Ok(customers);
+        var customerDtos = customers.Select(c => ToDto(c)).ToList();
+
+        return ServiceResponse<List<CustomerDto>>.Ok(customerDtos);
     }
 
     public async Task<ServiceResponse<CustomerSearchResult>> SearchCustomersAsync(string? text, int page, int pageSize)
@@ -56,7 +59,7 @@ public class CustomerService : ICustomerService
 
         var result = new CustomerSearchResult
         {
-            Customers = customers,
+            Customers = customers.Select(c => ToDto(c)).ToList(),
             TotalCount = totalCount,
             Page = page,
             PageSize = pageSize
@@ -65,7 +68,7 @@ public class CustomerService : ICustomerService
         return ServiceResponse<CustomerSearchResult>.Ok(result);
     }
 
-    public async Task<ServiceResponse<Customer>> GetCustomerAsync(int id)
+    public async Task<ServiceResponse<CustomerDto>> GetCustomerAsync(int id)
     {
         // FirstOrDefaultAsync zwraca null, gdy nie ma klienta o takim id.
         var customer = await _context.Customers
@@ -74,48 +77,48 @@ public class CustomerService : ICustomerService
 
         if (customer is null)
         {
-            return ServiceResponse<Customer>.Fail("Nie znaleziono klienta.");
+            return ServiceResponse<CustomerDto>.Fail("Nie znaleziono klienta.");
         }
 
-        return ServiceResponse<Customer>.Ok(customer);
+        return ServiceResponse<CustomerDto>.Ok(ToDto(customer));
     }
 
-    public async Task<ServiceResponse<Customer>> CreateCustomerAsync(Customer customer)
+    public async Task<ServiceResponse<CustomerDto>> CreateCustomerAsync(CustomerDto customerDto)
     {
-        // Przepisujemy tylko dane klienta. Id nadaje baza, a pojazdy dodaje się osobno.
+        // Przepisujemy dane z DTO do encji. Id pomijamy, bo nadaje je baza.
         var newCustomer = new Customer
         {
-            FirstName = customer.FirstName,
-            LastName = customer.LastName,
-            Phone = customer.Phone,
-            Email = customer.Email
+            FirstName = customerDto.FirstName,
+            LastName = customerDto.LastName,
+            Phone = customerDto.Phone,
+            Email = customerDto.Email
         };
 
         _context.Customers.Add(newCustomer);
         await _context.SaveChangesAsync();
 
-        return ServiceResponse<Customer>.Ok(newCustomer);
+        return ServiceResponse<CustomerDto>.Ok(ToDto(newCustomer));
     }
 
-    public async Task<ServiceResponse<Customer>> UpdateCustomerAsync(Customer customer)
+    public async Task<ServiceResponse<CustomerDto>> UpdateCustomerAsync(CustomerDto customerDto)
     {
         // Bez AsNoTracking: EF Core musi śledzić klienta, żeby zapisać zmiany.
         var existingCustomer = await _context.Customers
-            .FirstOrDefaultAsync(c => c.Id == customer.Id);
+            .FirstOrDefaultAsync(c => c.Id == customerDto.Id);
 
         if (existingCustomer is null)
         {
-            return ServiceResponse<Customer>.Fail("Nie znaleziono klienta.");
+            return ServiceResponse<CustomerDto>.Fail("Nie znaleziono klienta.");
         }
 
-        existingCustomer.FirstName = customer.FirstName;
-        existingCustomer.LastName = customer.LastName;
-        existingCustomer.Phone = customer.Phone;
-        existingCustomer.Email = customer.Email;
+        existingCustomer.FirstName = customerDto.FirstName;
+        existingCustomer.LastName = customerDto.LastName;
+        existingCustomer.Phone = customerDto.Phone;
+        existingCustomer.Email = customerDto.Email;
 
         await _context.SaveChangesAsync();
 
-        return ServiceResponse<Customer>.Ok(existingCustomer);
+        return ServiceResponse<CustomerDto>.Ok(ToDto(existingCustomer));
     }
 
     public async Task<ServiceResponse<bool>> DeleteCustomerAsync(int id)
@@ -140,5 +143,18 @@ public class CustomerService : ICustomerService
         await _context.SaveChangesAsync();
 
         return ServiceResponse<bool>.Ok(true);
+    }
+
+    // Przepisuje dane z encji (tabela w bazie) do DTO (odpowiedź API).
+    private static CustomerDto ToDto(Customer customer)
+    {
+        return new CustomerDto
+        {
+            Id = customer.Id,
+            FirstName = customer.FirstName,
+            LastName = customer.LastName,
+            Phone = customer.Phone,
+            Email = customer.Email
+        };
     }
 }
