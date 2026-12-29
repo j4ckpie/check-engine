@@ -16,7 +16,7 @@ public class RepairOrderService : IRepairOrderService
         _context = context;
     }
 
-    public async Task<ServiceResponse<List<RepairOrderDto>>> GetRepairOrdersAsync()
+    public async Task<ServiceResponse<List<RepairOrderDto>>> GetRepairOrdersAsync(CancellationToken cancellationToken = default)
     {
         // Include dołącza pojazd i usługi. Tabelę łączącą EF Core obsługuje sam.
         var repairOrders = await _context.RepairOrders
@@ -25,14 +25,14 @@ public class RepairOrderService : IRepairOrderService
             .Include(o => o.Tasks)
             .OrderByDescending(o => o.ReceivedDate)
             .ThenByDescending(o => o.Id)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         var repairOrderDtos = repairOrders.Select(o => ToDto(o)).ToList();
 
         return ServiceResponse<List<RepairOrderDto>>.Ok(repairOrderDtos);
     }
 
-    public async Task<ServiceResponse<RepairOrderSearchResult>> SearchRepairOrdersAsync(string? text, RepairOrderStatus? status, int page, int pageSize)
+    public async Task<ServiceResponse<RepairOrderSearchResult>> SearchRepairOrdersAsync(string? text, RepairOrderStatus? status, int page, int pageSize, CancellationToken cancellationToken = default)
     {
         // To dopiero opis zapytania. Do bazy trafi przy CountAsync i ToListAsync.
         IQueryable<RepairOrder> query = _context.RepairOrders
@@ -58,7 +58,7 @@ public class RepairOrderService : IRepairOrderService
             query = query.Where(o => o.Status == status);
         }
 
-        var totalCount = await query.CountAsync();
+        var totalCount = await query.CountAsync(cancellationToken);
 
         // Skip pomija wcześniejsze strony, Take bierze jedną stronę.
         var repairOrders = await query
@@ -66,7 +66,7 @@ public class RepairOrderService : IRepairOrderService
             .ThenByDescending(o => o.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         var result = new RepairOrderSearchResult
         {
@@ -79,13 +79,13 @@ public class RepairOrderService : IRepairOrderService
         return ServiceResponse<RepairOrderSearchResult>.Ok(result);
     }
 
-    public async Task<ServiceResponse<RepairOrderDto>> GetRepairOrderAsync(int id)
+    public async Task<ServiceResponse<RepairOrderDto>> GetRepairOrderAsync(int id, CancellationToken cancellationToken = default)
     {
         var repairOrder = await _context.RepairOrders
             .AsNoTracking()
             .Include(o => o.Vehicle)
             .Include(o => o.Tasks)
-            .FirstOrDefaultAsync(o => o.Id == id);
+            .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
 
         if (repairOrder is null)
         {
@@ -95,9 +95,9 @@ public class RepairOrderService : IRepairOrderService
         return ServiceResponse<RepairOrderDto>.Ok(ToDto(repairOrder));
     }
 
-    public async Task<ServiceResponse<RepairOrderDto>> CreateRepairOrderAsync(RepairOrderDto repairOrderDto)
+    public async Task<ServiceResponse<RepairOrderDto>> CreateRepairOrderAsync(RepairOrderDto repairOrderDto, CancellationToken cancellationToken = default)
     {
-        var vehicleExists = await _context.Vehicles.AnyAsync(v => v.Id == repairOrderDto.VehicleId);
+        var vehicleExists = await _context.Vehicles.AnyAsync(v => v.Id == repairOrderDto.VehicleId, cancellationToken);
 
         if (!vehicleExists)
         {
@@ -106,7 +106,7 @@ public class RepairOrderService : IRepairOrderService
 
         // Reguła: pojazd może mieć tylko jedno otwarte zlecenie.
         var hasOpenOrder = await _context.RepairOrders
-            .AnyAsync(o => o.VehicleId == repairOrderDto.VehicleId && o.Status == RepairOrderStatus.Open);
+            .AnyAsync(o => o.VehicleId == repairOrderDto.VehicleId && o.Status == RepairOrderStatus.Open, cancellationToken);
 
         if (hasOpenOrder)
         {
@@ -123,17 +123,17 @@ public class RepairOrderService : IRepairOrderService
         };
 
         _context.RepairOrders.Add(newRepairOrder);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
 
         // Czytamy zlecenie jeszcze raz, żeby odpowiedź miała też nazwę pojazdu.
-        return await GetRepairOrderAsync(newRepairOrder.Id);
+        return await GetRepairOrderAsync(newRepairOrder.Id, cancellationToken);
     }
 
-    public async Task<ServiceResponse<RepairOrderDto>> UpdateRepairOrderAsync(RepairOrderDto repairOrderDto)
+    public async Task<ServiceResponse<RepairOrderDto>> UpdateRepairOrderAsync(RepairOrderDto repairOrderDto, CancellationToken cancellationToken = default)
     {
         // Bez AsNoTracking: EF Core musi śledzić zlecenie, żeby zapisać zmiany.
         var existingRepairOrder = await _context.RepairOrders
-            .FirstOrDefaultAsync(o => o.Id == repairOrderDto.Id);
+            .FirstOrDefaultAsync(o => o.Id == repairOrderDto.Id, cancellationToken);
 
         if (existingRepairOrder is null)
         {
@@ -146,7 +146,7 @@ public class RepairOrderService : IRepairOrderService
             return ServiceResponse<RepairOrderDto>.Fail("Nie można edytować zamkniętego zlecenia.");
         }
 
-        var vehicleExists = await _context.Vehicles.AnyAsync(v => v.Id == repairOrderDto.VehicleId);
+        var vehicleExists = await _context.Vehicles.AnyAsync(v => v.Id == repairOrderDto.VehicleId, cancellationToken);
 
         if (!vehicleExists)
         {
@@ -157,7 +157,7 @@ public class RepairOrderService : IRepairOrderService
         var hasOtherOpenOrder = await _context.RepairOrders
             .AnyAsync(o => o.VehicleId == repairOrderDto.VehicleId
                 && o.Status == RepairOrderStatus.Open
-                && o.Id != repairOrderDto.Id);
+                && o.Id != repairOrderDto.Id, cancellationToken);
 
         if (hasOtherOpenOrder)
         {
@@ -169,18 +169,18 @@ public class RepairOrderService : IRepairOrderService
         existingRepairOrder.ReceivedDate = repairOrderDto.ReceivedDate;
         existingRepairOrder.Description = repairOrderDto.Description;
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
 
         // Czytamy zlecenie jeszcze raz, żeby odpowiedź miała nazwę aktualnego pojazdu i usługi.
-        return await GetRepairOrderAsync(existingRepairOrder.Id);
+        return await GetRepairOrderAsync(existingRepairOrder.Id, cancellationToken);
     }
 
-    public async Task<ServiceResponse<RepairOrderDto>> AddTaskAsync(int repairOrderId, int repairTaskId)
+    public async Task<ServiceResponse<RepairOrderDto>> AddTaskAsync(int repairOrderId, int repairTaskId, CancellationToken cancellationToken = default)
     {
         // Include wczytuje usługi zlecenia, a bez AsNoTracking EF Core zauważy zmianę listy.
         var repairOrder = await _context.RepairOrders
             .Include(o => o.Tasks)
-            .FirstOrDefaultAsync(o => o.Id == repairOrderId);
+            .FirstOrDefaultAsync(o => o.Id == repairOrderId, cancellationToken);
 
         if (repairOrder is null)
         {
@@ -200,7 +200,7 @@ public class RepairOrderService : IRepairOrderService
         }
 
         var repairTask = await _context.RepairTasks
-            .FirstOrDefaultAsync(t => t.Id == repairTaskId);
+            .FirstOrDefaultAsync(t => t.Id == repairTaskId, cancellationToken);
 
         if (repairTask is null)
         {
@@ -209,16 +209,16 @@ public class RepairOrderService : IRepairOrderService
 
         // Dodaje wiersz w tabeli łączącej. Usługa w katalogu się nie zmienia.
         repairOrder.Tasks.Add(repairTask);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
 
-        return await GetRepairOrderAsync(repairOrderId);
+        return await GetRepairOrderAsync(repairOrderId, cancellationToken);
     }
 
-    public async Task<ServiceResponse<RepairOrderDto>> RemoveTaskAsync(int repairOrderId, int repairTaskId)
+    public async Task<ServiceResponse<RepairOrderDto>> RemoveTaskAsync(int repairOrderId, int repairTaskId, CancellationToken cancellationToken = default)
     {
         var repairOrder = await _context.RepairOrders
             .Include(o => o.Tasks)
-            .FirstOrDefaultAsync(o => o.Id == repairOrderId);
+            .FirstOrDefaultAsync(o => o.Id == repairOrderId, cancellationToken);
 
         if (repairOrder is null)
         {
@@ -241,17 +241,17 @@ public class RepairOrderService : IRepairOrderService
 
         // Usuwa tylko wiersz z tabeli łączącej. Usługa zostaje w katalogu.
         repairOrder.Tasks.Remove(repairTask);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
 
-        return await GetRepairOrderAsync(repairOrderId);
+        return await GetRepairOrderAsync(repairOrderId, cancellationToken);
     }
 
-    public async Task<ServiceResponse<RepairOrderDto>> CloseRepairOrderAsync(int id)
+    public async Task<ServiceResponse<RepairOrderDto>> CloseRepairOrderAsync(int id, CancellationToken cancellationToken = default)
     {
         // Include jest potrzebny, żeby sprawdzić, czy zlecenie ma usługi.
         var repairOrder = await _context.RepairOrders
             .Include(o => o.Tasks)
-            .FirstOrDefaultAsync(o => o.Id == id);
+            .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
 
         if (repairOrder is null)
         {
@@ -272,9 +272,9 @@ public class RepairOrderService : IRepairOrderService
         repairOrder.Status = RepairOrderStatus.Closed;
         repairOrder.ClosedDate = DateTime.Today;
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
 
-        return await GetRepairOrderAsync(id);
+        return await GetRepairOrderAsync(id, cancellationToken);
     }
 
     // Przepisuje dane z encji (tabela w bazie) do DTO (odpowiedź API).
