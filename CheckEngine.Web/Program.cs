@@ -1,7 +1,21 @@
+using CheckEngine.Shared;
+using CheckEngine.Shared.Services;
+using Microsoft.Extensions.Options;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+
+// Wczytuje sekcję "AppSettings" z appsettings.json do klasy AppSettings.
+builder.Services.Configure<AppSettings>(builder.Configuration.GetSection("AppSettings"));
+
+// Kto poprosi o interfejs, dostanie klasę, która łączy się z API przez HTTP.
+// AddHttpClient rejestruje ją jako Transient i sam podaje jej HttpClient.
+builder.Services.AddHttpClient<ICustomerService, CustomerHttpService>(ConfigureApiClient);
+builder.Services.AddHttpClient<IVehicleService, VehicleHttpService>(ConfigureApiClient);
+builder.Services.AddHttpClient<IRepairTaskService, RepairTaskHttpService>(ConfigureApiClient);
+builder.Services.AddHttpClient<IRepairOrderService, RepairOrderHttpService>(ConfigureApiClient);
 
 var app = builder.Build();
 
@@ -27,3 +41,12 @@ app.MapControllerRoute(
 
 
 app.Run();
+
+// Ustawia adres API i limit czasu, wspólne dla wszystkich serwisów.
+static void ConfigureApiClient(IServiceProvider services, HttpClient httpClient)
+{
+    var settings = services.GetRequiredService<IOptions<AppSettings>>().Value;
+
+    httpClient.BaseAddress = new Uri(settings.ApiBaseUrl);
+    httpClient.Timeout = TimeSpan.FromSeconds(settings.ApiTimeoutSeconds);
+}
