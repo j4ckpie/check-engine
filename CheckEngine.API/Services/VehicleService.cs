@@ -16,7 +16,7 @@ public class VehicleService : IVehicleService
         _context = context;
     }
 
-    public async Task<ServiceResponse<List<VehicleDto>>> GetVehiclesAsync()
+    public async Task<ServiceResponse<List<VehicleDto>>> GetVehiclesAsync(CancellationToken cancellationToken = default)
     {
         // Include dołącza powiązane dane: właściciela i dane techniczne.
         var vehicles = await _context.Vehicles
@@ -26,14 +26,14 @@ public class VehicleService : IVehicleService
             .OrderBy(v => v.Brand)
             .ThenBy(v => v.Model)
             .ThenBy(v => v.Id)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         var vehicleDtos = vehicles.Select(v => ToDto(v)).ToList();
 
         return ServiceResponse<List<VehicleDto>>.Ok(vehicleDtos);
     }
 
-    public async Task<ServiceResponse<VehicleSearchResult>> SearchVehiclesAsync(string? text, int page, int pageSize)
+    public async Task<ServiceResponse<VehicleSearchResult>> SearchVehiclesAsync(string? text, int page, int pageSize, CancellationToken cancellationToken = default)
     {
         IQueryable<Vehicle> query = _context.Vehicles
             .AsNoTracking()
@@ -50,7 +50,7 @@ public class VehicleService : IVehicleService
                 v.RegistrationNumber.Contains(text));
         }
 
-        var totalCount = await query.CountAsync();
+        var totalCount = await query.CountAsync(cancellationToken);
 
         // Skip pomija wcześniejsze strony, Take bierze jedną stronę.
         var vehicles = await query
@@ -59,7 +59,7 @@ public class VehicleService : IVehicleService
             .ThenBy(v => v.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         var result = new VehicleSearchResult
         {
@@ -72,13 +72,13 @@ public class VehicleService : IVehicleService
         return ServiceResponse<VehicleSearchResult>.Ok(result);
     }
 
-    public async Task<ServiceResponse<VehicleDto>> GetVehicleAsync(int id)
+    public async Task<ServiceResponse<VehicleDto>> GetVehicleAsync(int id, CancellationToken cancellationToken = default)
     {
         var vehicle = await _context.Vehicles
             .AsNoTracking()
             .Include(v => v.Customer)
             .Include(v => v.Details)
-            .FirstOrDefaultAsync(v => v.Id == id);
+            .FirstOrDefaultAsync(v => v.Id == id, cancellationToken);
 
         if (vehicle is null)
         {
@@ -88,10 +88,10 @@ public class VehicleService : IVehicleService
         return ServiceResponse<VehicleDto>.Ok(ToDto(vehicle));
     }
 
-    public async Task<ServiceResponse<VehicleDto>> CreateVehicleAsync(VehicleDto vehicleDto)
+    public async Task<ServiceResponse<VehicleDto>> CreateVehicleAsync(VehicleDto vehicleDto, CancellationToken cancellationToken = default)
     {
         // Reguła: dwa pojazdy nie mogą mieć tego samego numeru VIN.
-        var vinExists = await _context.Vehicles.AnyAsync(v => v.Vin == vehicleDto.Vin);
+        var vinExists = await _context.Vehicles.AnyAsync(v => v.Vin == vehicleDto.Vin, cancellationToken);
 
         if (vinExists)
         {
@@ -116,18 +116,18 @@ public class VehicleService : IVehicleService
         };
 
         _context.Vehicles.Add(newVehicle);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
 
         // Czytamy pojazd jeszcze raz, żeby odpowiedź miała też nazwę właściciela.
-        return await GetVehicleAsync(newVehicle.Id);
+        return await GetVehicleAsync(newVehicle.Id, cancellationToken);
     }
 
-    public async Task<ServiceResponse<VehicleDto>> UpdateVehicleAsync(VehicleDto vehicleDto)
+    public async Task<ServiceResponse<VehicleDto>> UpdateVehicleAsync(VehicleDto vehicleDto, CancellationToken cancellationToken = default)
     {
         // Bez AsNoTracking: EF Core musi śledzić pojazd i dane techniczne, żeby zapisać zmiany.
         var existingVehicle = await _context.Vehicles
             .Include(v => v.Details)
-            .FirstOrDefaultAsync(v => v.Id == vehicleDto.Id);
+            .FirstOrDefaultAsync(v => v.Id == vehicleDto.Id, cancellationToken);
 
         if (existingVehicle is null)
         {
@@ -136,7 +136,7 @@ public class VehicleService : IVehicleService
 
         // Szukamy tego VIN tylko w innych pojazdach, bo edytowany może zachować swój.
         var vinExists = await _context.Vehicles
-            .AnyAsync(v => v.Vin == vehicleDto.Vin && v.Id != vehicleDto.Id);
+            .AnyAsync(v => v.Vin == vehicleDto.Vin && v.Id != vehicleDto.Id, cancellationToken);
 
         if (vinExists)
         {
@@ -156,16 +156,16 @@ public class VehicleService : IVehicleService
         existingVehicle.Details.Mileage = vehicleDto.Mileage;
         existingVehicle.Details.ProductionYear = vehicleDto.ProductionYear;
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
 
         // Czytamy pojazd jeszcze raz, żeby odpowiedź miała nazwę aktualnego właściciela.
-        return await GetVehicleAsync(existingVehicle.Id);
+        return await GetVehicleAsync(existingVehicle.Id, cancellationToken);
     }
 
-    public async Task<ServiceResponse<bool>> DeleteVehicleAsync(int id)
+    public async Task<ServiceResponse<bool>> DeleteVehicleAsync(int id, CancellationToken cancellationToken = default)
     {
         var vehicle = await _context.Vehicles
-            .FirstOrDefaultAsync(v => v.Id == id);
+            .FirstOrDefaultAsync(v => v.Id == id, cancellationToken);
 
         if (vehicle is null)
         {
@@ -173,7 +173,7 @@ public class VehicleService : IVehicleService
         }
 
         // Reguła: nie można usunąć pojazdu, który ma zlecenia, także zamknięte.
-        var hasRepairOrders = await _context.RepairOrders.AnyAsync(o => o.VehicleId == id);
+        var hasRepairOrders = await _context.RepairOrders.AnyAsync(o => o.VehicleId == id, cancellationToken);
 
         if (hasRepairOrders)
         {
@@ -182,7 +182,7 @@ public class VehicleService : IVehicleService
 
         // Dane techniczne usunie baza razem z pojazdem (Cascade w DataContext).
         _context.Vehicles.Remove(vehicle);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
 
         return ServiceResponse<bool>.Ok(true);
     }

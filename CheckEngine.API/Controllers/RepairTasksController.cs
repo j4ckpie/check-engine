@@ -103,7 +103,7 @@ public class RepairTasksController : ControllerBase
 
         if (!repairTaskResponse.Success)
         {
-            return NotFound(repairTaskResponse);
+            return NotFound(ServiceResponse<bool>.Fail(repairTaskResponse.Message));
         }
 
         var response = await _repairTaskService.DeleteRepairTaskAsync(id);

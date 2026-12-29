@@ -134,7 +134,7 @@ public class VehiclesController : ControllerBase
 
         if (!vehicleResponse.Success)
         {
-            return NotFound(vehicleResponse);
+            return NotFound(ServiceResponse<bool>.Fail(vehicleResponse.Message));
         }
 
         var response = await _vehicleService.DeleteVehicleAsync(id);

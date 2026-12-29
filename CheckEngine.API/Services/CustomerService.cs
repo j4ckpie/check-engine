@@ -16,21 +16,21 @@ public class CustomerService : ICustomerService
         _context = context;
     }
 
-    public async Task<ServiceResponse<List<CustomerDto>>> GetCustomersAsync()
+    public async Task<ServiceResponse<List<CustomerDto>>> GetCustomersAsync(CancellationToken cancellationToken = default)
     {
         // AsNoTracking: tylko czytamy, więc EF Core nie musi śledzić zmian.
         var customers = await _context.Customers
             .AsNoTracking()
             .OrderBy(c => c.LastName)
             .ThenBy(c => c.FirstName)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         var customerDtos = customers.Select(c => ToDto(c)).ToList();
 
         return ServiceResponse<List<CustomerDto>>.Ok(customerDtos);
     }
 
-    public async Task<ServiceResponse<CustomerSearchResult>> SearchCustomersAsync(string? text, int page, int pageSize)
+    public async Task<ServiceResponse<CustomerSearchResult>> SearchCustomersAsync(string? text, int page, int pageSize, CancellationToken cancellationToken = default)
     {
         // IQueryable to jeszcze nie dane, tylko zapytanie, które składamy po kawałku.
         IQueryable<Customer> query = _context.Customers.AsNoTracking();
@@ -45,7 +45,7 @@ public class CustomerService : ICustomerService
                 c.Email.Contains(text));
         }
 
-        var totalCount = await query.CountAsync();
+        var totalCount = await query.CountAsync(cancellationToken);
 
         // Sortowanie także po Id, żeby kolejność osób o tym samym nazwisku była stała.
         // Skip pomija wcześniejsze strony, Take bierze jedną stronę.
@@ -55,7 +55,7 @@ public class CustomerService : ICustomerService
             .ThenBy(c => c.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         var result = new CustomerSearchResult
         {
@@ -68,12 +68,12 @@ public class CustomerService : ICustomerService
         return ServiceResponse<CustomerSearchResult>.Ok(result);
     }
 
-    public async Task<ServiceResponse<CustomerDto>> GetCustomerAsync(int id)
+    public async Task<ServiceResponse<CustomerDto>> GetCustomerAsync(int id, CancellationToken cancellationToken = default)
     {
         // FirstOrDefaultAsync zwraca null, gdy nie ma klienta o takim id.
         var customer = await _context.Customers
             .AsNoTracking()
-            .FirstOrDefaultAsync(c => c.Id == id);
+            .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
 
         if (customer is null)
         {
@@ -83,7 +83,7 @@ public class CustomerService : ICustomerService
         return ServiceResponse<CustomerDto>.Ok(ToDto(customer));
     }
 
-    public async Task<ServiceResponse<CustomerDto>> CreateCustomerAsync(CustomerDto customerDto)
+    public async Task<ServiceResponse<CustomerDto>> CreateCustomerAsync(CustomerDto customerDto, CancellationToken cancellationToken = default)
     {
         // Przepisujemy dane z DTO do encji. Id pomijamy, bo nadaje je baza.
         var newCustomer = new Customer
@@ -95,16 +95,16 @@ public class CustomerService : ICustomerService
         };
 
         _context.Customers.Add(newCustomer);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
 
         return ServiceResponse<CustomerDto>.Ok(ToDto(newCustomer));
     }
 
-    public async Task<ServiceResponse<CustomerDto>> UpdateCustomerAsync(CustomerDto customerDto)
+    public async Task<ServiceResponse<CustomerDto>> UpdateCustomerAsync(CustomerDto customerDto, CancellationToken cancellationToken = default)
     {
         // Bez AsNoTracking: EF Core musi śledzić klienta, żeby zapisać zmiany.
         var existingCustomer = await _context.Customers
-            .FirstOrDefaultAsync(c => c.Id == customerDto.Id);
+            .FirstOrDefaultAsync(c => c.Id == customerDto.Id, cancellationToken);
 
         if (existingCustomer is null)
         {
@@ -116,15 +116,15 @@ public class CustomerService : ICustomerService
         existingCustomer.Phone = customerDto.Phone;
         existingCustomer.Email = customerDto.Email;
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
 
         return ServiceResponse<CustomerDto>.Ok(ToDto(existingCustomer));
     }
 
-    public async Task<ServiceResponse<bool>> DeleteCustomerAsync(int id)
+    public async Task<ServiceResponse<bool>> DeleteCustomerAsync(int id, CancellationToken cancellationToken = default)
     {
         var customer = await _context.Customers
-            .FirstOrDefaultAsync(c => c.Id == id);
+            .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
 
         if (customer is null)
         {
@@ -132,7 +132,7 @@ public class CustomerService : ICustomerService
         }
 
         // Reguła: nie można usunąć klienta, który ma pojazdy.
-        var hasVehicles = await _context.Vehicles.AnyAsync(v => v.CustomerId == id);
+        var hasVehicles = await _context.Vehicles.AnyAsync(v => v.CustomerId == id, cancellationToken);
 
         if (hasVehicles)
         {
@@ -140,7 +140,7 @@ public class CustomerService : ICustomerService
         }
 
         _context.Customers.Remove(customer);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
 
         return ServiceResponse<bool>.Ok(true);
     }

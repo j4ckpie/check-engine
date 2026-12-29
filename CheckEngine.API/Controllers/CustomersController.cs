@@ -103,7 +103,7 @@ public class CustomersController : ControllerBase
 
         if (!customerResponse.Success)
         {
-            return NotFound(customerResponse);
+            return NotFound(ServiceResponse<bool>.Fail(customerResponse.Message));
         }
 
         var response = await _customerService.DeleteCustomerAsync(id);
