@@ -35,8 +35,9 @@ public partial class App : Application
         builder.Services.AddHttpClient<IRepairTaskService, RepairTaskHttpService>(ConfigureApiClient);
         builder.Services.AddHttpClient<IRepairOrderService, RepairOrderHttpService>(ConfigureApiClient);
 
-        // Singleton: niczego nie pamięta, wystarczy jedna na całą aplikację.
+        // Singleton: niczego nie pamiętają, wystarczy po jednym na całą aplikację.
         builder.Services.AddSingleton<INavigationService, NavigationService>();
+        builder.Services.AddSingleton<IMessageDialogService, MessageDialogService>();
 
         // Transient: zamkniętego okna nie da się otworzyć drugi raz, trzeba utworzyć nowe.
         // Każde okno dostaje też nowy ViewModel.
