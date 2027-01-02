@@ -8,7 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 
 // Wczytuje sekcję "AppSettings" z appsettings.json do klasy AppSettings.
-builder.Services.Configure<AppSettings>(builder.Configuration.GetSection("AppSettings"));
+builder.Services.Configure<AppSettings>(builder.Configuration.GetSection(AppSettings.SectionName));
 
 // Kto poprosi o interfejs, dostanie klasę, która łączy się z API przez HTTP.
 // AddHttpClient rejestruje ją jako Transient i sam podaje jej HttpClient.

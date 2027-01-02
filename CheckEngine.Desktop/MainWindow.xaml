@@ -5,8 +5,10 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:CheckEngine.Desktop"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
-
-    </Grid>
+        Title="CheckEngine" Height="360" Width="480"
+        WindowStartupLocation="CenterScreen">
+    <StackPanel Margin="16">
+        <TextBlock Text="CheckEngine" FontSize="24" FontWeight="Bold" />
+        <TextBlock Text="Obsługa warsztatu samochodowego" Margin="0,4,0,0" />
+    </StackPanel>
 </Window>
