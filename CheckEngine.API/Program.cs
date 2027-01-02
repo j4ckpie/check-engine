@@ -19,6 +19,9 @@ builder.Services.AddProblemDetails();
 builder.Services.AddDbContext<DataContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+// Singleton: jeden zegar na całe działanie API. Niczego nie pamięta, więc może być wspólny.
+builder.Services.AddSingleton<IClock, SystemClock>();
+
 // Scoped: jedna instancja każdego serwisu na jedno żądanie HTTP, tak samo jak DataContext.
 builder.Services.AddScoped<ICustomerService, CustomerService>();
 builder.Services.AddScoped<IVehicleService, VehicleService>();

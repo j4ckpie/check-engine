@@ -11,11 +11,13 @@ public class RepairOrderService : IRepairOrderService
 {
     private readonly DataContext _context;
     private readonly ILogger<RepairOrderService> _logger;
+    private readonly IClock _clock;
 
-    public RepairOrderService(DataContext context, ILogger<RepairOrderService> logger)
+    public RepairOrderService(DataContext context, ILogger<RepairOrderService> logger, IClock clock)
     {
         _context = context;
         _logger = logger;
+        _clock = clock;
     }
 
     public async Task<ServiceResponse<List<RepairOrderDto>>> GetRepairOrdersAsync(CancellationToken cancellationToken = default)
@@ -107,6 +109,13 @@ public class RepairOrderService : IRepairOrderService
             return ServiceResponse<RepairOrderDto>.Fail("Wybrany pojazd nie istnieje.");
         }
 
+        // Reguła: data przyjęcia nie może być z przyszłości.
+        if (repairOrderDto.ReceivedDate.Date > _clock.Today)
+        {
+            _logger.LogWarning("Nie dodano zlecenia dla pojazdu {VehicleId}, bo data przyjęcia jest z przyszłości.", repairOrderDto.VehicleId);
+            return ServiceResponse<RepairOrderDto>.Fail("Data przyjęcia nie może być z przyszłości.");
+        }
+
         // Reguła: pojazd może mieć tylko jedno otwarte zlecenie.
         var hasOpenOrder = await _context.RepairOrders
             .AnyAsync(o => o.VehicleId == repairOrderDto.VehicleId && o.Status == RepairOrderStatus.Open, cancellationToken);
@@ -157,6 +166,13 @@ public class RepairOrderService : IRepairOrderService
         {
             _logger.LogWarning("Nie zmieniono zlecenia {RepairOrderId}, bo pojazd {VehicleId} nie istnieje.", repairOrderDto.Id, repairOrderDto.VehicleId);
             return ServiceResponse<RepairOrderDto>.Fail("Wybrany pojazd nie istnieje.");
+        }
+
+        // Ta sama reguła co przy dodawaniu: data przyjęcia nie może być z przyszłości.
+        if (repairOrderDto.ReceivedDate.Date > _clock.Today)
+        {
+            _logger.LogWarning("Nie zmieniono zlecenia {RepairOrderId}, bo data przyjęcia jest z przyszłości.", repairOrderDto.Id);
+            return ServiceResponse<RepairOrderDto>.Fail("Data przyjęcia nie może być z przyszłości.");
         }
 
         // Szukamy otwartego zlecenia tylko wśród innych, bo edytowane samo jest otwarte.
@@ -283,7 +299,7 @@ public class RepairOrderService : IRepairOrderService
         }
 
         repairOrder.Status = RepairOrderStatus.Closed;
-        repairOrder.ClosedDate = DateTime.Today;
+        repairOrder.ClosedDate = _clock.Today;
 
         await _context.SaveChangesAsync(cancellationToken);
 

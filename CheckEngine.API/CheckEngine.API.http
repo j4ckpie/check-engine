@@ -346,6 +346,16 @@ Content-Type: application/json
   "description": "Przegląd przed zimą"
 }
 
+### Nowe zlecenie, data przyjęcia z przyszłości (400)
+POST {{CheckEngine.API_HostAddress}}/api/repairorders
+Content-Type: application/json
+
+{
+  "vehicleId": 31,
+  "receivedDate": "2099-01-01",
+  "description": "Przegląd przed zimą"
+}
+
 ### Nowe zlecenie bez pojazdu i opisu (400)
 POST {{CheckEngine.API_HostAddress}}/api/repairorders
 Content-Type: application/json

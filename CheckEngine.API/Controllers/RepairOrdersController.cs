@@ -72,7 +72,7 @@ public class RepairOrdersController : ControllerBase
 
         if (!response.Success)
         {
-            // 400: pojazd nie istnieje albo ma już otwarte zlecenie.
+            // 400: pojazd nie istnieje, ma już otwarte zlecenie albo data jest z przyszłości.
             return BadRequest(response);
         }
 
@@ -104,7 +104,7 @@ public class RepairOrdersController : ControllerBase
 
         if (!response.Success)
         {
-            // 400: zlecenie jest zamknięte albo wybrany pojazd nie pasuje.
+            // 400: zlecenie jest zamknięte, wybrany pojazd nie pasuje albo data jest z przyszłości.
             return BadRequest(response);
         }
 
