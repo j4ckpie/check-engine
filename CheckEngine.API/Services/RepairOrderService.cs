@@ -10,10 +10,12 @@ namespace CheckEngine.API.Services;
 public class RepairOrderService : IRepairOrderService
 {
     private readonly DataContext _context;
+    private readonly ILogger<RepairOrderService> _logger;
 
-    public RepairOrderService(DataContext context)
+    public RepairOrderService(DataContext context, ILogger<RepairOrderService> logger)
     {
         _context = context;
+        _logger = logger;
     }
 
     public async Task<ServiceResponse<List<RepairOrderDto>>> GetRepairOrdersAsync(CancellationToken cancellationToken = default)
@@ -101,6 +103,7 @@ public class RepairOrderService : IRepairOrderService
 
         if (!vehicleExists)
         {
+            _logger.LogWarning("Nie dodano zlecenia, bo pojazd {VehicleId} nie istnieje.", repairOrderDto.VehicleId);
             return ServiceResponse<RepairOrderDto>.Fail("Wybrany pojazd nie istnieje.");
         }
 
@@ -110,6 +113,7 @@ public class RepairOrderService : IRepairOrderService
 
         if (hasOpenOrder)
         {
+            _logger.LogWarning("Nie dodano zlecenia, bo pojazd {VehicleId} ma już otwarte.", repairOrderDto.VehicleId);
             return ServiceResponse<RepairOrderDto>.Fail("Ten pojazd ma już otwarte zlecenie.");
         }
 
@@ -143,6 +147,7 @@ public class RepairOrderService : IRepairOrderService
         // Reguła: zamkniętego zlecenia nie można edytować. Sprawdzamy status z bazy, a nie z DTO.
         if (existingRepairOrder.Status == RepairOrderStatus.Closed)
         {
+            _logger.LogWarning("Nie zmieniono zlecenia {RepairOrderId}, bo jest zamknięte.", repairOrderDto.Id);
             return ServiceResponse<RepairOrderDto>.Fail("Nie można edytować zamkniętego zlecenia.");
         }
 
@@ -150,6 +155,7 @@ public class RepairOrderService : IRepairOrderService
 
         if (!vehicleExists)
         {
+            _logger.LogWarning("Nie zmieniono zlecenia {RepairOrderId}, bo pojazd {VehicleId} nie istnieje.", repairOrderDto.Id, repairOrderDto.VehicleId);
             return ServiceResponse<RepairOrderDto>.Fail("Wybrany pojazd nie istnieje.");
         }
 
@@ -161,6 +167,7 @@ public class RepairOrderService : IRepairOrderService
 
         if (hasOtherOpenOrder)
         {
+            _logger.LogWarning("Nie zmieniono zlecenia {RepairOrderId}, bo pojazd {VehicleId} ma już inne otwarte.", repairOrderDto.Id, repairOrderDto.VehicleId);
             return ServiceResponse<RepairOrderDto>.Fail("Ten pojazd ma już otwarte zlecenie.");
         }
 
@@ -190,12 +197,14 @@ public class RepairOrderService : IRepairOrderService
         // Reguła: zamkniętego zlecenia nie można zmieniać.
         if (repairOrder.Status == RepairOrderStatus.Closed)
         {
+            _logger.LogWarning("Nie dodano usługi {RepairTaskId} do zlecenia {RepairOrderId}, bo jest zamknięte.", repairTaskId, repairOrderId);
             return ServiceResponse<RepairOrderDto>.Fail("Nie można dodać usługi do zamkniętego zlecenia.");
         }
 
         // Tę samą usługę można dodać do zlecenia tylko raz.
         if (repairOrder.Tasks.Any(t => t.Id == repairTaskId))
         {
+            _logger.LogWarning("Nie dodano usługi {RepairTaskId} do zlecenia {RepairOrderId}, bo już w nim jest.", repairTaskId, repairOrderId);
             return ServiceResponse<RepairOrderDto>.Fail("Ta usługa jest już w zleceniu.");
         }
 
@@ -228,6 +237,7 @@ public class RepairOrderService : IRepairOrderService
         // Reguła: zamkniętego zlecenia nie można zmieniać.
         if (repairOrder.Status == RepairOrderStatus.Closed)
         {
+            _logger.LogWarning("Nie usunięto usługi {RepairTaskId} ze zlecenia {RepairOrderId}, bo jest zamknięte.", repairTaskId, repairOrderId);
             return ServiceResponse<RepairOrderDto>.Fail("Nie można usunąć usługi z zamkniętego zlecenia.");
         }
 
@@ -236,6 +246,7 @@ public class RepairOrderService : IRepairOrderService
 
         if (repairTask is null)
         {
+            _logger.LogWarning("Nie usunięto usługi {RepairTaskId} ze zlecenia {RepairOrderId}, bo jej w nim nie ma.", repairTaskId, repairOrderId);
             return ServiceResponse<RepairOrderDto>.Fail("Tej usługi nie ma w zleceniu.");
         }
 
@@ -260,12 +271,14 @@ public class RepairOrderService : IRepairOrderService
 
         if (repairOrder.Status == RepairOrderStatus.Closed)
         {
+            _logger.LogWarning("Nie zamknięto zlecenia {RepairOrderId}, bo jest już zamknięte.", id);
             return ServiceResponse<RepairOrderDto>.Fail("To zlecenie jest już zamknięte.");
         }
 
         // Reguła: nie można zamknąć zlecenia bez usług.
         if (repairOrder.Tasks.Count == 0)
         {
+            _logger.LogWarning("Nie zamknięto zlecenia {RepairOrderId}, bo nie ma usług.", id);
             return ServiceResponse<RepairOrderDto>.Fail("Nie można zamknąć zlecenia bez usług.");
         }
 

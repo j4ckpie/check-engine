@@ -11,10 +11,12 @@ namespace CheckEngine.API.Controllers;
 public class RepairTasksController : ControllerBase
 {
     private readonly IRepairTaskService _repairTaskService;
+    private readonly ILogger<RepairTasksController> _logger;
 
-    public RepairTasksController(IRepairTaskService repairTaskService)
+    public RepairTasksController(IRepairTaskService repairTaskService, ILogger<RepairTasksController> logger)
     {
         _repairTaskService = repairTaskService;
+        _logger = logger;
     }
 
     // GET api/repairtasks
@@ -78,6 +80,7 @@ public class RepairTasksController : ControllerBase
     {
         if (id != repairTaskDto.Id)
         {
+            _logger.LogWarning("Nie zmieniono usługi: id w adresie to {RouteId}, a w treści {BodyId}.", id, repairTaskDto.Id);
             return BadRequest(ServiceResponse<RepairTaskDto>.Fail("Id w adresie i w treści muszą być takie same."));
         }
 

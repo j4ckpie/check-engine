@@ -13,11 +13,13 @@ public class RepairOrdersController : ControllerBase
 {
     private readonly IRepairOrderService _repairOrderService;
     private readonly IRepairTaskService _repairTaskService;
+    private readonly ILogger<RepairOrdersController> _logger;
 
-    public RepairOrdersController(IRepairOrderService repairOrderService, IRepairTaskService repairTaskService)
+    public RepairOrdersController(IRepairOrderService repairOrderService, IRepairTaskService repairTaskService, ILogger<RepairOrdersController> logger)
     {
         _repairOrderService = repairOrderService;
         _repairTaskService = repairTaskService;
+        _logger = logger;
     }
 
     // GET api/repairorders
@@ -86,6 +88,7 @@ public class RepairOrdersController : ControllerBase
     {
         if (id != repairOrderDto.Id)
         {
+            _logger.LogWarning("Nie zmieniono zlecenia: id w adresie to {RouteId}, a w treści {BodyId}.", id, repairOrderDto.Id);
             return BadRequest(ServiceResponse<RepairOrderDto>.Fail("Id w adresie i w treści muszą być takie same."));
         }
 
