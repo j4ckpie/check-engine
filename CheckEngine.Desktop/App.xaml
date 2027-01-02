@@ -2,8 +2,10 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:CheckEngine.Desktop"
-             StartupUri="MainWindow.xaml">
+             Startup="OnStartup"
+             Exit="OnExit">
+    <!-- Bez StartupUri: okno główne tworzy kontener DI w App.xaml.cs (OnStartup). -->
     <Application.Resources>
-         
+
     </Application.Resources>
 </Application>
