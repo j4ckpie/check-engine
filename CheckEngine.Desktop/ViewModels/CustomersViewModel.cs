@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using CheckEngine.Desktop.Services;
 using CheckEngine.Shared;
 using CheckEngine.Shared.Dtos;
 using CheckEngine.Shared.Services;
@@ -14,19 +15,26 @@ public partial class CustomersViewModel : ObservableObject
     private const int PageSize = 10;
 
     private readonly ICustomerService _customerService;
+    private readonly INavigationService _navigationService;
 
     // To, co teraz widać w tabeli: dla jakiego tekstu, która strona i ile jest stron.
     private string _searchedText = string.Empty;
     private int _page = 1;
     private int _totalPages;
 
-    public CustomersViewModel(ICustomerService customerService)
+    public CustomersViewModel(ICustomerService customerService, INavigationService navigationService)
     {
         _customerService = customerService;
+        _navigationService = navigationService;
     }
 
     // ObservableCollection sama mówi tabeli, że doszedł albo zniknął wiersz.
     public ObservableCollection<CustomerDto> Customers { get; } = [];
+
+    // Wiersz zaznaczony w tabeli. Gdy nic nie jest zaznaczone, ma wartość null.
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(EditCustomerCommand))]
+    public partial CustomerDto? SelectedCustomer { get; set; }
 
     // Tekst wpisany w polu. Szukamy go dopiero po kliknięciu "Szukaj".
     [ObservableProperty]
@@ -46,6 +54,8 @@ public partial class CustomersViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(LoadCustomersCommand))]
     [NotifyCanExecuteChangedFor(nameof(PreviousPageCommand))]
     [NotifyCanExecuteChangedFor(nameof(NextPageCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AddCustomerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EditCustomerCommand))]
     public partial bool IsBusy { get; set; }
 
     // RelayCommand tworzy z metody komendę dla przycisku, np. SearchCommand.
@@ -65,7 +75,24 @@ public partial class CustomersViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanGoToNextPage))]
     private Task NextPageAsync() => LoadPageAsync(_searchedText, _page + 1);
 
+    [RelayCommand(CanExecute = nameof(CanLoad))]
+    private Task AddCustomerAsync() => ShowFormAsync(null);
+
+    [RelayCommand(CanExecute = nameof(CanEditCustomer))]
+    private Task EditCustomerAsync() => ShowFormAsync(SelectedCustomer);
+
+    private async Task ShowFormAsync(CustomerDto? customer)
+    {
+        // Po zapisie wczytujemy stronę jeszcze raz, żeby tabela pokazała zmiany.
+        if (_navigationService.ShowCustomerForm(customer))
+        {
+            await LoadPageAsync(_searchedText, _page);
+        }
+    }
+
     private bool CanLoad() => !IsBusy;
+
+    private bool CanEditCustomer() => !IsBusy && SelectedCustomer is not null;
 
     private bool CanGoToPreviousPage() => !IsBusy && _page > 1;
 

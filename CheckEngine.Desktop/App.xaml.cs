@@ -44,6 +44,8 @@ public partial class App : Application
         builder.Services.AddTransient<MainViewModel>();
         builder.Services.AddTransient<CustomersWindow>();
         builder.Services.AddTransient<CustomersViewModel>();
+        builder.Services.AddTransient<CustomerFormWindow>();
+        builder.Services.AddTransient<CustomerFormViewModel>();
 
         _host = builder.Build();
     }
