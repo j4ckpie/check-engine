@@ -11,10 +11,12 @@ namespace CheckEngine.API.Controllers;
 public class CustomersController : ControllerBase
 {
     private readonly ICustomerService _customerService;
+    private readonly ILogger<CustomersController> _logger;
 
-    public CustomersController(ICustomerService customerService)
+    public CustomersController(ICustomerService customerService, ILogger<CustomersController> logger)
     {
         _customerService = customerService;
+        _logger = logger;
     }
 
     // GET api/customers
@@ -78,6 +80,7 @@ public class CustomersController : ControllerBase
     {
         if (id != customerDto.Id)
         {
+            _logger.LogWarning("Nie zmieniono klienta: id w adresie to {RouteId}, a w treści {BodyId}.", id, customerDto.Id);
             return BadRequest(ServiceResponse<CustomerDto>.Fail("Id w adresie i w treści muszą być takie same."));
         }
 

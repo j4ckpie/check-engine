@@ -10,10 +10,13 @@ namespace CheckEngine.API.Services;
 public class CustomerService : ICustomerService
 {
     private readonly DataContext _context;
+    private readonly ILogger<CustomerService> _logger;
 
-    public CustomerService(DataContext context)
+    // ILogger jest wbudowany w ASP.NET, nie trzeba go rejestrować w Program.cs.
+    public CustomerService(DataContext context, ILogger<CustomerService> logger)
     {
         _context = context;
+        _logger = logger;
     }
 
     public async Task<ServiceResponse<List<CustomerDto>>> GetCustomersAsync(CancellationToken cancellationToken = default)
@@ -136,6 +139,8 @@ public class CustomerService : ICustomerService
 
         if (hasVehicles)
         {
+            // W logu zapisujemy tylko id, bez danych osobowych klienta.
+            _logger.LogWarning("Nie usunięto klienta {CustomerId}, bo ma pojazdy.", id);
             return ServiceResponse<bool>.Fail("Nie można usunąć klienta, który ma pojazdy.");
         }
 

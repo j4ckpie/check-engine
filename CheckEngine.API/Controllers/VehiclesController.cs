@@ -12,11 +12,13 @@ public class VehiclesController : ControllerBase
 {
     private readonly IVehicleService _vehicleService;
     private readonly ICustomerService _customerService;
+    private readonly ILogger<VehiclesController> _logger;
 
-    public VehiclesController(IVehicleService vehicleService, ICustomerService customerService)
+    public VehiclesController(IVehicleService vehicleService, ICustomerService customerService, ILogger<VehiclesController> logger)
     {
         _vehicleService = vehicleService;
         _customerService = customerService;
+        _logger = logger;
     }
 
     // GET api/vehicles
@@ -70,6 +72,7 @@ public class VehiclesController : ControllerBase
 
         if (!customerResponse.Success)
         {
+            _logger.LogWarning("Nie dodano pojazdu, bo klient {CustomerId} nie istnieje.", vehicleDto.CustomerId);
             return BadRequest(ServiceResponse<VehicleDto>.Fail("Wybrany klient nie istnieje."));
         }
 
@@ -94,6 +97,7 @@ public class VehiclesController : ControllerBase
     {
         if (id != vehicleDto.Id)
         {
+            _logger.LogWarning("Nie zmieniono pojazdu: id w adresie to {RouteId}, a w treści {BodyId}.", id, vehicleDto.Id);
             return BadRequest(ServiceResponse<VehicleDto>.Fail("Id w adresie i w treści muszą być takie same."));
         }
 
@@ -109,6 +113,7 @@ public class VehiclesController : ControllerBase
 
         if (!customerResponse.Success)
         {
+            _logger.LogWarning("Nie zmieniono pojazdu {VehicleId}, bo klient {CustomerId} nie istnieje.", id, vehicleDto.CustomerId);
             return BadRequest(ServiceResponse<VehicleDto>.Fail("Wybrany klient nie istnieje."));
         }
 

@@ -10,10 +10,12 @@ namespace CheckEngine.API.Services;
 public class VehicleService : IVehicleService
 {
     private readonly DataContext _context;
+    private readonly ILogger<VehicleService> _logger;
 
-    public VehicleService(DataContext context)
+    public VehicleService(DataContext context, ILogger<VehicleService> logger)
     {
         _context = context;
+        _logger = logger;
     }
 
     public async Task<ServiceResponse<List<VehicleDto>>> GetVehiclesAsync(CancellationToken cancellationToken = default)
@@ -95,6 +97,7 @@ public class VehicleService : IVehicleService
 
         if (vinExists)
         {
+            _logger.LogWarning("Nie dodano pojazdu klientowi {CustomerId}, bo ten VIN już istnieje.", vehicleDto.CustomerId);
             return ServiceResponse<VehicleDto>.Fail("Pojazd z tym numerem VIN już istnieje.");
         }
 
@@ -140,6 +143,7 @@ public class VehicleService : IVehicleService
 
         if (vinExists)
         {
+            _logger.LogWarning("Nie zmieniono pojazdu {VehicleId}, bo inny pojazd ma ten VIN.", vehicleDto.Id);
             return ServiceResponse<VehicleDto>.Fail("Pojazd z tym numerem VIN już istnieje.");
         }
 
@@ -177,6 +181,7 @@ public class VehicleService : IVehicleService
 
         if (hasRepairOrders)
         {
+            _logger.LogWarning("Nie usunięto pojazdu {VehicleId}, bo ma zlecenia.", id);
             return ServiceResponse<bool>.Fail("Nie można usunąć pojazdu, który ma zlecenia.");
         }
 

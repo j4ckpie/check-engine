@@ -10,10 +10,12 @@ namespace CheckEngine.API.Services;
 public class RepairTaskService : IRepairTaskService
 {
     private readonly DataContext _context;
+    private readonly ILogger<RepairTaskService> _logger;
 
-    public RepairTaskService(DataContext context)
+    public RepairTaskService(DataContext context, ILogger<RepairTaskService> logger)
     {
         _context = context;
+        _logger = logger;
     }
 
     public async Task<ServiceResponse<List<RepairTaskDto>>> GetRepairTasksAsync(CancellationToken cancellationToken = default)
@@ -126,6 +128,7 @@ public class RepairTaskService : IRepairTaskService
 
         if (isUsed)
         {
+            _logger.LogWarning("Nie usunięto usługi {RepairTaskId}, bo jest użyta w zleceniu.", id);
             return ServiceResponse<bool>.Fail("Nie można usunąć usługi, która jest użyta w zleceniu.");
         }
 
