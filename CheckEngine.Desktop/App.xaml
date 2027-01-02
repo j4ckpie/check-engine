@@ -6,6 +6,7 @@
              Exit="OnExit">
     <!-- Bez StartupUri: okno główne tworzy kontener DI w App.xaml.cs (OnStartup). -->
     <Application.Resources>
-
+        <!-- Zamienia true/false na widoczny/ukryty. Jest wbudowany w WPF. -->
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
     </Application.Resources>
 </Application>

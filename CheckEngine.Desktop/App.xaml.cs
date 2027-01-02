@@ -1,5 +1,8 @@
 ﻿using System.Net.Http;
 using System.Windows;
+using CheckEngine.Desktop.Services;
+using CheckEngine.Desktop.ViewModels;
+using CheckEngine.Desktop.Views;
 using CheckEngine.Shared;
 using CheckEngine.Shared.Services;
 using Microsoft.Extensions.Configuration;
@@ -32,8 +35,15 @@ public partial class App : Application
         builder.Services.AddHttpClient<IRepairTaskService, RepairTaskHttpService>(ConfigureApiClient);
         builder.Services.AddHttpClient<IRepairOrderService, RepairOrderHttpService>(ConfigureApiClient);
 
+        // Singleton: niczego nie pamięta, wystarczy jedna na całą aplikację.
+        builder.Services.AddSingleton<INavigationService, NavigationService>();
+
         // Transient: zamkniętego okna nie da się otworzyć drugi raz, trzeba utworzyć nowe.
+        // Każde okno dostaje też nowy ViewModel.
         builder.Services.AddTransient<MainWindow>();
+        builder.Services.AddTransient<MainViewModel>();
+        builder.Services.AddTransient<CustomersWindow>();
+        builder.Services.AddTransient<CustomersViewModel>();
 
         _host = builder.Build();
     }
