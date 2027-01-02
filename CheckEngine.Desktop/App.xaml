@@ -8,5 +8,11 @@
     <Application.Resources>
         <!-- Zamienia true/false na widoczny/ukryty. Jest wbudowany w WPF. -->
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+        <!-- Wspólny wygląd komunikatów o błędach we wszystkich oknach. -->
+        <Style x:Key="ErrorText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="Red" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
     </Application.Resources>
 </Application>

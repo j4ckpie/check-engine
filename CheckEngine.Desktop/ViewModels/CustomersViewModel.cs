@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using CheckEngine.Desktop.Services;
 using CheckEngine.Shared;
 using CheckEngine.Shared.Dtos;
 using CheckEngine.Shared.Services;
@@ -14,19 +15,32 @@ public partial class CustomersViewModel : ObservableObject
     private const int PageSize = 10;
 
     private readonly ICustomerService _customerService;
+    private readonly INavigationService _navigationService;
+    private readonly IMessageDialogService _messageDialogService;
 
     // To, co teraz widać w tabeli: dla jakiego tekstu, która strona i ile jest stron.
     private string _searchedText = string.Empty;
     private int _page = 1;
     private int _totalPages;
 
-    public CustomersViewModel(ICustomerService customerService)
+    public CustomersViewModel(
+        ICustomerService customerService,
+        INavigationService navigationService,
+        IMessageDialogService messageDialogService)
     {
         _customerService = customerService;
+        _navigationService = navigationService;
+        _messageDialogService = messageDialogService;
     }
 
     // ObservableCollection sama mówi tabeli, że doszedł albo zniknął wiersz.
     public ObservableCollection<CustomerDto> Customers { get; } = [];
+
+    // Wiersz zaznaczony w tabeli. Gdy nic nie jest zaznaczone, ma wartość null.
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(EditCustomerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteCustomerCommand))]
+    public partial CustomerDto? SelectedCustomer { get; set; }
 
     // Tekst wpisany w polu. Szukamy go dopiero po kliknięciu "Szukaj".
     [ObservableProperty]
@@ -46,6 +60,9 @@ public partial class CustomersViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(LoadCustomersCommand))]
     [NotifyCanExecuteChangedFor(nameof(PreviousPageCommand))]
     [NotifyCanExecuteChangedFor(nameof(NextPageCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AddCustomerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EditCustomerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteCustomerCommand))]
     public partial bool IsBusy { get; set; }
 
     // RelayCommand tworzy z metody komendę dla przycisku, np. SearchCommand.
@@ -65,7 +82,52 @@ public partial class CustomersViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanGoToNextPage))]
     private Task NextPageAsync() => LoadPageAsync(_searchedText, _page + 1);
 
+    [RelayCommand(CanExecute = nameof(CanLoad))]
+    private Task AddCustomerAsync() => ShowFormAsync(null);
+
+    [RelayCommand(CanExecute = nameof(CanEditOrDelete))]
+    private Task EditCustomerAsync() => ShowFormAsync(SelectedCustomer);
+
+    [RelayCommand(CanExecute = nameof(CanEditOrDelete))]
+    private async Task DeleteCustomerAsync()
+    {
+        var customer = SelectedCustomer;
+
+        // Bez zaznaczenia przycisk jest wyłączony, ale kompilator o tym nie wie.
+        if (customer is null || !_messageDialogService.Confirm($"Usunąć klienta {customer.FirstName} {customer.LastName}?"))
+        {
+            return;
+        }
+
+        IsBusy = true;
+        ErrorMessage = string.Empty;
+
+        var response = await _customerService.DeleteCustomerAsync(customer.Id);
+
+        IsBusy = false;
+
+        if (!response.Success)
+        {
+            // Np. "Nie można usunąć klienta, który ma pojazdy." Tę regułę sprawdza API.
+            ErrorMessage = response.Message;
+            return;
+        }
+
+        await LoadPageAsync(_searchedText, _page);
+    }
+
+    private async Task ShowFormAsync(CustomerDto? customer)
+    {
+        // Po zapisie wczytujemy stronę jeszcze raz, żeby tabela pokazała zmiany.
+        if (_navigationService.ShowCustomerForm(customer))
+        {
+            await LoadPageAsync(_searchedText, _page);
+        }
+    }
+
     private bool CanLoad() => !IsBusy;
+
+    private bool CanEditOrDelete() => !IsBusy && SelectedCustomer is not null;
 
     private bool CanGoToPreviousPage() => !IsBusy && _page > 1;
 
@@ -80,6 +142,13 @@ public partial class CustomersViewModel : ObservableObject
 
         if (response.Success && response.Data is not null)
         {
+            if (response.Data.Customers.Count == 0 && page > 1)
+            {
+                // Tej strony już nie ma, bo np. usunęliśmy jedynego klienta, który na niej był.
+                await LoadPageAsync(text, page - 1);
+                return;
+            }
+
             // Tekst i stronę zapamiętujemy dopiero po udanej odpowiedzi,
             // żeby zawsze pasowały do tego, co widać w tabeli.
             _searchedText = text;

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Klienci" Height="480" Width="720"
         WindowStartupLocation="CenterScreen">
-    <!-- Wiersze: szukanie, pasek ładowania, tabela (* = reszta miejsca), strony, komunikat o błędzie.
+    <!-- Wiersze: szukanie i przyciski, pasek ładowania, tabela (* = reszta miejsca), strony, komunikat o błędzie.
          Pasek ma stałą wysokość, żeby tabela nie skakała, gdy się pojawia i znika. -->
     <Grid Margin="8">
         <Grid.RowDefinitions>
@@ -24,13 +24,20 @@
                     Padding="12,4" Margin="8,0,0,0" />
             <Button Content="Odśwież" Command="{Binding LoadCustomersCommand}"
                     Padding="12,4" Margin="8,0,0,0" />
+            <Button Content="Dodaj" Command="{Binding AddCustomerCommand}"
+                    Padding="12,4" Margin="24,0,0,0" />
+            <Button Content="Edytuj" Command="{Binding EditCustomerCommand}"
+                    Padding="12,4" Margin="8,0,0,0" />
+            <Button Content="Usuń" Command="{Binding DeleteCustomerCommand}"
+                    Padding="12,4" Margin="8,0,0,0" />
         </StackPanel>
 
         <!-- Widoczny tylko wtedy, gdy IsBusy ma wartość true. -->
         <ProgressBar Grid.Row="1" Height="6" IsIndeterminate="True"
                      Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
 
-        <ListView Grid.Row="2" ItemsSource="{Binding Customers}">
+        <ListView Grid.Row="2" ItemsSource="{Binding Customers}"
+                  SelectedItem="{Binding SelectedCustomer}" SelectionMode="Single">
             <ListView.View>
                 <GridView>
                     <GridViewColumn Header="Nazwisko" DisplayMemberBinding="{Binding LastName}" Width="150" />
@@ -48,6 +55,6 @@
         </StackPanel>
 
         <TextBlock Grid.Row="4" Margin="0,6,0,0" Text="{Binding ErrorMessage}"
-                   Foreground="Red" TextWrapping="Wrap" />
+                   Style="{StaticResource ErrorText}" />
     </Grid>
 </Window>
