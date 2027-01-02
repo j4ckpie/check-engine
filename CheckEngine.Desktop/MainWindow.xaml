@@ -9,6 +9,7 @@
         WindowStartupLocation="CenterScreen">
     <StackPanel Margin="16">
         <TextBlock Text="CheckEngine" FontSize="24" FontWeight="Bold" />
-        <TextBlock Text="Obsługa warsztatu samochodowego" Margin="0,4,0,0" />
+        <TextBlock Text="Obsługa warsztatu samochodowego" Margin="0,4,0,16" />
+        <Button Content="Klienci" Command="{Binding OpenCustomersCommand}" Padding="12,6" />
     </StackPanel>
 </Window>
